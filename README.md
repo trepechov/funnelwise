@@ -53,7 +53,8 @@ first `python3` run may ask to install the Command Line Tools; accept it.
      ```
 2. **Create the brand's project folder**, e.g. `Documents/Funnelwise – <Brand>` (empty is fine).
 3. **Open that folder as a project:** Claude Desktop → **Code** → new session → choose the folder
-   (Claude Code: `cd` into it and run `claude`).
+   (Claude Code: `cd` into it and run `claude`). Step by step in
+   [A project per brand in Claude Desktop](#a-project-per-brand-in-claude-desktop).
 4. Say **"Set up my brand"** (or `/funnelwise:onboarding`). Four short steps: brand details, its
    channels, your role and goal, then connecting each platform with a live check and a first
    report. Secrets go into files Funnelwise opens in your text editor, never into the chat.
@@ -71,6 +72,78 @@ colleague sent me the Funnelwise keys"* instead: setup takes two minutes.
 Setup writes a `CLAUDE.md` into the folder: it gives Claude the brand's context every time you
 open the project, and its last section is yours for standing instructions (tone, audience, what
 every report should include).
+
+## A project per brand in Claude Desktop
+
+One brand, one folder, one project. The folder holds everything Claude needs to know about the
+brand, so every new chat started in it begins with the full context.
+
+**Code session (recommended, tested)**
+
+1. **Make the folder.** In Finder create `Documents/Funnelwise – <Brand>`, e.g.
+   `Funnelwise – Acme`. Use a separate folder for every brand, and don't put it inside another
+   brand's folder.
+2. **Start a session in it.** Claude Desktop → **Code** → **New session** → choose the folder.
+   Later chats for this brand start the same way. The folder stays in the recent-folders list, so
+   it is one click.
+3. **Fill in the context (first time only).** Say *"Set up my brand"*. Setup writes into the
+   folder:
+   - `brand.yaml`: name, website, report language, one account per platform
+   - `notes/profile.md`: your role and goal
+   - `CLAUDE.md`: the brand context Claude reads at the start of every chat
+   - `reports/`, `data/`: empty, filled by the first report
+
+   Already have a brand folder (from a colleague, or set up earlier)? Start a session in it and
+   say *"use this folder as my brand"*. Funnelwise adds the missing `CLAUDE.md`.
+4. **Add your standing instructions.** Open `CLAUDE.md` in a text editor and write under
+   *Notes for this brand* what every chat should know: audience, tone, sponsors to keep in mind,
+   what each report must include. Or just tell Claude *"add to the brand notes: …"*.
+5. **Check that the context loads.** Start a **new** session in the folder and ask
+   *"Which brand is this and what is connected?"*. Claude should answer with the brand name, its
+   report language and the connected platforms without asking you. Then start chatting:
+   *"Check my connections"*, *"How did last month go?"*.
+
+**Cowork project (beta, not tested with Funnelwise yet)**
+
+Claude Desktop → **Cowork** → **Projects** → **+** → **Use an existing folder** → choose the brand
+folder. Name the project after the brand. In the project's instructions write: *"Funnelwise brand
+folder for <Brand>. Read CLAUDE.md first and use only the Funnelwise tools for data."* Funnelwise
+must be installed in Cowork too (Settings → Plugins). If step 5 above doesn't work in a Cowork
+project, use a Code session.
+
+## On your phone
+
+Funnelwise's servers and keys stay on your Mac, so the Claude phone app can't use them on its
+own. Instead, the phone drives a session that runs on the Mac. You can check numbers and ask for
+reports from anywhere, with the same brand context and the same read-only tools.
+
+**Remote Control (Code sessions; not yet tested with Funnelwise)**
+
+1. On the Mac, open the brand's Code session (steps above) and type `/remote-control`.
+   In a terminal, run `claude --remote-control` from the brand folder instead.
+2. On the phone, open the Claude app with the same account → **Code** → pick the session
+   (or scan the QR code the Mac shows).
+3. Ask as usual: *"How did Instagram do last week?"*, *"Make the monthly report and give me the
+   summary here."* Reports are saved in the brand folder on the Mac. Ask for the summary in the
+   chat to read it on the phone.
+
+What it needs:
+- The Mac switched on, awake and online, with the session open. Plugged in, set System
+  Settings → Battery/Energy → *Prevent automatic sleeping when the display is off*.
+- The latest Claude Desktop and Claude phone apps, signed in to the same account.
+- Installing and updating Funnelwise (`/plugin …`) still happens on the Mac.
+
+**Cowork from the phone.** Cowork projects can also take tasks from the phone (Cowork on the web
+and phone: choose your computer under **Devices**, and Claude asks before it uses the folder). On
+Team and Enterprise plans an admin must turn on *Computer access* (*Remote control*). The older
+**Dispatch** feature is being retired, so don't build a new setup on it.
+
+**Without the Mac.** To read and discuss finished reports when the Mac is off, upload the files
+from `reports/` to a project on claude.ai. That copy doesn't update itself: its numbers are as old
+as the reports, and it can't pull fresh data.
+
+The phone gets the same access as the session on the Mac. Funnelwise only reads data and keeps
+Claude out of credential files, but Claude can still read the brand folder.
 
 ## Everyday use
 
