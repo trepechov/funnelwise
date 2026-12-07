@@ -20,7 +20,7 @@ month with July"*. Reports reuse the saved data.
 deleting and messaging tools of other connectors too. Each connector is pinned to your brand's own
 account from `brand.yaml`. Credentials stay on your computer; nothing is sent to us.
 
-> Status: **0.3.0, pilot**. Built for Claude Desktop (Code and Cowork) on macOS and for Claude Code.
+> Status: **0.3.1, pilot**. Built for Claude Desktop (Code and Cowork) on macOS and for Claude Code.
 > See `docs/spikes/` for what is verified and what isn't yet.
 
 ## Install by asking Claude

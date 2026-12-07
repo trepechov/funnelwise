@@ -1,18 +1,10 @@
 # Changelog
 
-## 0.3.0 (2026-12-07)
+## 0.3.1 (2026-12-07)
 
-- **Browser-assisted setup** (`reference/connector-guides/browser-setup.md`): Claude does the
-  clicking in the user's Chrome (or the built-in browser). The user signs in, picks accounts,
-  clicks the final Allow, and handles any screen that shows a secret.
-- `fw_paste_credential`: saves a copied secret from the macOS clipboard into the credentials file,
-  checks its format, returns only its length and clears the clipboard.
-- `youtube_login_start` / `tiktok_login_start` accept `open_in_browser`.
-- **Team access** (`team-access` skill): `fw_export_credentials` packs the brand's credentials,
-  sign-ins and (optionally) brand.yaml into a `.fwkeys` archive encrypted with
-  AES-256-CBC + PBKDF2 (system openssl) and authenticated with HMAC-SHA256.
-  `fw_import_credentials` restores it, and can set up a new brand folder from it. Passwords are
-  typed in a macOS window, never in the chat. Onboarding offers the import path.
+- **Several brands.** A folder without `brand.yaml` no longer silently becomes the last brand used:
+  outside a brand folder Funnelwise asks which brand, and `fw_list_brands` lists the known ones.
+  Onboarding asks "which brand, or a new one". A second brand with the same name is refused.
 - **YouTube errors name the real cause.** A 403 from YouTube is no longer always reported as
   "not an Owner or Manager": quota and rate limits, a disabled API and a missing scope each get
   their own message (from Google's error reason, kept by `lib/http.HttpError`). A failed check
@@ -27,6 +19,20 @@
 - **Install by asking Claude.** The README opens with a prompt to paste into a Claude Code
   session and step-by-step instructions Claude follows: check the Mac, install the Command Line
   Tools, check Python, openssl and git, install and verify the plugin, create the brand folder.
+
+## 0.3.0 (2026-12-07)
+
+- **Browser-assisted setup** (`reference/connector-guides/browser-setup.md`): Claude does the
+  clicking in the user's Chrome (or the built-in browser). The user signs in, picks accounts,
+  clicks the final Allow, and handles any screen that shows a secret.
+- `fw_paste_credential`: saves a copied secret from the macOS clipboard into the credentials file,
+  checks its format, returns only its length and clears the clipboard.
+- `youtube_login_start` / `tiktok_login_start` accept `open_in_browser`.
+- **Team access** (`team-access` skill): `fw_export_credentials` packs the brand's credentials,
+  sign-ins and (optionally) brand.yaml into a `.fwkeys` archive encrypted with
+  AES-256-CBC + PBKDF2 (system openssl) and authenticated with HMAC-SHA256.
+  `fw_import_credentials` restores it, and can set up a new brand folder from it. Passwords are
+  typed in a macOS window, never in the chat. Onboarding offers the import path.
 
 ## 0.2.0 (2026-12-07)
 

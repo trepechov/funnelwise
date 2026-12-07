@@ -11,7 +11,7 @@
       "name": "funnelwise",
       "source": "./",
       "description": "Local, read-only marketing analytics for your brand: media kits, SEO opportunities and content performance from your own GA4, Search Console and social data.",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "category": "productivity"
     }
   ]
