@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 (2026-12-07)
 
+- **Setup uses the access you already have.** Before opening any console, onboarding asks whether
+  you have a Funnelwise keys file, access files from the brand's admin (a Google service-account key
+  with Viewer/Restricted access, a Meta token) or an existing Google Cloud project or app to reuse.
+  It creates a new project, service account, app or system user only when you ask for new ones and
+  confirm what and where. It adds the Funnelwise robot to GA4 or Search Console only when you are
+  the admin and ask for it, and never with more than read access.
 - **Windows and Linux.** Servers and hooks start through `sh servers/launch.sh`, which finds
   `python3`, `python` or `py -3` (Windows' python.org install has no `python3`). On Windows `sh`
   and `openssl` come from Git for Windows. A new SessionStart check (`hooks/check-deps.sh`, needs
