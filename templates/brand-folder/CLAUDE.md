@@ -2,7 +2,8 @@
 
 This folder is one brand's marketing workspace for the Funnelwise plugin. Open it as the project
 folder (Claude Desktop → **Code** → choose this folder, or run `claude` here) so every session
-starts with this brand.
+starts with this brand. Other brands have their own folders: don't read or mix their data here
+unless the user asks for a comparison across brands.
 
 ## Where things are
 

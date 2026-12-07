@@ -18,9 +18,16 @@ def summary() -> str:
 
     bootstrap()
     from lib.mcp_stdio import ToolError
-    from lib.workspace import SCOPE_FIELDS, find_brand_dir, load_brand
+    from lib.workspace import SCOPE_FIELDS, brand_source, known_brands, load_brand
 
-    d = find_brand_dir()
+    d, source = brand_source()
+    if source == "last-used" and len(known_brands()) > 1:
+        names = "; ".join(f"{b['name']} ({b['folder']})" for b in known_brands())
+        return ("Funnelwise: this session's folder is not a brand folder, and this computer has several brands: "
+                f"{names}. Before any Funnelwise data call or report, ask the user which brand this session is "
+                "for, or whether they want to set up a new one (the `onboarding` skill), then select it with "
+                "fw_use_brand. Never mix brands in one report unless the user asks for a cross-brand overview "
+                "(fw_list_brands). Suggest opening the brand's folder as the project next time.")
     if d is None:
         return ("Funnelwise is installed but no brand is set up in this folder yet (no brand.yaml). If the user "
                 "asks about Funnelwise, marketing reports, media kits or SEO/social data, run the `onboarding` "
@@ -32,6 +39,13 @@ def summary() -> str:
         return f"Funnelwise brand folder {d} has a brand.yaml problem; fix it before running reports:\n{e}"
 
     lines = [f"Funnelwise brand: {brand.name} (folder: {brand.dir}). Write reports in language `{brand.language}`."]
+    if source == "last-used":
+        lines.append("This session's folder is not the brand folder; the brand above is the one used last. If the "
+                     "user means a different or new brand, run the `onboarding` skill instead of using this one.")
+    others = [b["name"] for b in known_brands() if Path(b["folder"]).resolve() != brand.dir.resolve()]
+    if others:
+        lines.append(f"Other brands on this computer: {', '.join(others)}. Each has its own folder, accounts and "
+                     "data; use only this brand's unless the user asks to switch (fw_use_brand) or compare.")
     if brand.connectors:
         lines.append("Connected platforms and the ONLY accounts to use:")
         for name, block in brand.connectors.items():

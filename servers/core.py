@@ -26,8 +26,9 @@ from lib import bundle  # noqa: E402
 from lib import credentials as creds  # noqa: E402
 from lib import snapshots  # noqa: E402
 from lib.mcp_stdio import Server, ToolError  # noqa: E402
-from lib.workspace import (BRAND_FILE, CONNECTORS, SCOPE_FIELDS, Brand, funnelwise_home,  # noqa: E402
-                           load_brand, load_yaml, set_active_brand, synced_location, validate_brand)
+from lib.workspace import (BRAND_FILE, CONNECTORS, SCOPE_FIELDS, Brand, brand_source,  # noqa: E402
+                           funnelwise_home, known_brands, load_brand, load_yaml, set_active_brand, slug_owner,
+                           slugify, synced_location, validate_brand)
 
 VERSION = load_yaml(PLUGIN_ROOT / ".claude-plugin" / "plugin.json")["version"]  # JSON is valid YAML
 CATALOG_FILE = PLUGIN_ROOT / "reference" / "skill-catalog.yaml"
@@ -98,8 +99,38 @@ def _deep_merge(base: dict, patch: dict) -> dict:
 def fw_brand() -> dict:
     """Return the active brand: folder, name, language, colours, connected platforms with the account ID each
     is scoped to, competitors, sponsorship info, the credentials folder and the saved user profile
-    (notes/profile.md). Call this first in every Funnelwise workflow."""
-    return _brand_summary(load_brand())
+    (notes/profile.md). Call this first in every Funnelwise workflow.
+
+    `selected_by` says how the brand was found. "last-used" means this session's folder is not a brand
+    folder and the brand is simply the one used last: when `other_brands` is not empty, ask the user which
+    brand this session is for (or whether it is a new brand) before reading any data."""
+    d, source = brand_source()
+    brand = load_brand(d) if d else load_brand()
+    out = _brand_summary(brand)
+    out["selected_by"] = {"env": "FUNNELWISE_BRAND_DIR", "project": "this session's folder"}.get(source, source)
+    out["other_brands"] = [b for b in known_brands() if Path(b["folder"]).resolve() != brand.dir.resolve()]
+    return out
+
+
+@server.tool()
+def fw_list_brands() -> dict:
+    """List every brand folder Funnelwise knows on this computer: name, folder, report language, connected
+    platforms and the newest report. Each brand has its own folder, accounts, credentials, reports and data;
+    nothing is shared between brands. Use it when the user manages several brands, to pick one (then
+    fw_use_brand) or for an overview across brands."""
+    current, source = brand_source()
+    rows = []
+    for b in known_brands():
+        brand = load_brand(Path(b["folder"]))
+        rdir = brand.reports_dir()
+        reports = sorted(rdir.glob("*.*"), key=lambda f: f.stat().st_mtime) if rdir.is_dir() else []
+        rows.append({
+            "name": brand.name, "folder": b["folder"], "language": brand.language,
+            "connected": sorted(brand.connectors),
+            "latest_report": reports[-1].name if reports else None,
+            "active": current is not None and brand.dir.resolve() == Path(current).resolve(),
+        })
+    return {"brands": rows, "active_selected_by": source}
 
 
 @server.tool()
@@ -164,6 +195,11 @@ def fw_init_brand(folder: str, name: str, language: str, website: str = "", shor
     errors = validate_brand(data)
     if errors:
         raise ToolError("Not created:\n- " + "\n- ".join(errors))
+    other = slug_owner(slugify(short or name), d)
+    if other:
+        raise ToolError(f"Not created: the brand \"{other}\" already uses the short name "
+                        f"\"{slugify(short or name)}\", and the two would share stored keys. "
+                        "Pick a different short name.")
     d.mkdir(parents=True, exist_ok=True)
     _add_skeleton(d)
     _write_brand_yaml(d, data)
@@ -186,7 +222,15 @@ def fw_update_brand(patch: dict) -> dict:
     if "connectors" in patch:
         raise ToolError("Use fw_set_connector / fw_remove_connector to change connectors.")
     brand = load_brand()
-    _write_brand_yaml(brand.dir, _deep_merge(brand.data, patch))
+    merged = _deep_merge(brand.data, patch)
+    b = merged.get("brand") or {}
+    new_slug = slugify(b.get("short") or b.get("name") or "")
+    if new_slug != brand.slug:
+        other = slug_owner(new_slug, brand.dir)
+        if other:
+            raise ToolError(f"Not saved: the brand \"{other}\" already uses the short name \"{new_slug}\". "
+                            "Pick a different short name.")
+    _write_brand_yaml(brand.dir, merged)
     return _brand_summary(load_brand(brand.dir))
 
 

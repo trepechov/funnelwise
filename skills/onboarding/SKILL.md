@@ -30,9 +30,16 @@ Call `fw_brand`, without saying anything about the result yet.
   colleague "sent the keys"): follow the `team-access` skill's import part instead of steps 1, 2
   and 4, then do step 3 (the profile is personal) and suggest the first report.
 - **"No brand folder found"** → send the welcome, then step 1.
-- **A brand exists, but this session's working folder is not the brand folder** → `fw_use_brand(folder)`
-  (adds the project files if missing), and in one sentence suggest opening that folder as the
-  project next time so Claude always starts with this brand.
+- **The user asks to add another brand** ("a second brand", "set up <a name that isn't the active
+  brand>") → this is a **new brand**: step 1 with empty answers. Never reuse the other brand's name,
+  website, channels, accounts or keys, and suggest a new folder next to the existing one (not inside it).
+- **`selected_by` is "last-used"** (this session's folder is not a brand folder):
+  - `other_brands` is not empty → ask one multiple-choice question first: *"Which brand is this
+    session for?"* with each brand's name and **A new brand**. Known brand → `fw_use_brand(its folder)`,
+    then continue below as "A brand exists". New brand → welcome, then step 1 with empty answers.
+  - only one brand → ask *"Is this for <brand>, or a new brand?"* the same way. Don't assume.
+  In both cases suggest in one sentence opening the brand's folder as the project next time, so each
+  brand starts on its own.
 - **A brand exists** → send the welcome with "you're partly set up", then resume at the first
   unfinished step: brand details not confirmed by the user in this flow → step 1 (show and confirm);
   `brand.channels` missing → step 2; no `profile` → step 3; `channels_not_connected` or

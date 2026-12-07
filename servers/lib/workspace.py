@@ -9,7 +9,15 @@ Lookup order for the brand folder:
   2. the current directory or $CLAUDE_PROJECT_DIR, or any parent of them,
      that contains brand.yaml
   3. the folder recorded in ~/.funnelwise/active-brand (written by
-     fw_use_brand / fw_init_brand), for hosts that start servers elsewhere
+     fw_use_brand / fw_init_brand), for hosts that start servers elsewhere.
+     This is only "the brand used last": with several brands it may not be the
+     one this session is about, so brand_source() reports it as "last-used" and
+     the session-start hook and onboarding ask the user to pick.
+
+Every brand folder ever selected is listed in ~/.funnelwise/brands.json, so a
+marketer with several brands can see and switch between them (fw_list_brands).
+Each brand keeps its own brand.yaml, reports, data and credentials: nothing is
+shared between brands.
 
 Credentials never live in brand.yaml. Lookup order for the credentials folder:
   1. $FUNNELWISE_CREDENTIALS_DIR
@@ -22,10 +30,11 @@ Credentials never live in brand.yaml. Lookup order for the credentials folder:
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from lib.mcp_stdio import ToolError
 
@@ -63,6 +72,10 @@ def _active_brand_file() -> Path:
     return funnelwise_home() / "active-brand"
 
 
+def _registry_file() -> Path:
+    return funnelwise_home() / "brands.json"
+
+
 def _walk_up(start: Path) -> Optional[Path]:
     for d in [start, *start.parents]:
         if (d / BRAND_FILE).is_file():
@@ -70,30 +83,88 @@ def _walk_up(start: Path) -> Optional[Path]:
     return None
 
 
-def find_brand_dir() -> Optional[Path]:
+def brand_source() -> Tuple[Optional[Path], str]:
+    """The brand folder and how it was found: "env", "project" (this session's folder or a parent of it),
+    "last-used" (the active-brand marker: this session's folder is not a brand folder) or "none"."""
     env = os.environ.get("FUNNELWISE_BRAND_DIR")
     if env:
         p = Path(env).expanduser()
-        return p if (p / BRAND_FILE).is_file() else None
+        return (p, "env") if (p / BRAND_FILE).is_file() else (None, "none")
     starts = [Path.cwd()]
     if os.environ.get("CLAUDE_PROJECT_DIR"):
         starts.insert(0, Path(os.environ["CLAUDE_PROJECT_DIR"]))
     for start in starts:
         found = _walk_up(start.resolve())
         if found:
-            return found
+            return found, "project"
     marker = _active_brand_file()
     if marker.is_file():
         p = Path(marker.read_text(encoding="utf-8").strip()).expanduser()
         if (p / BRAND_FILE).is_file():
-            return p
-    return None
+            return p, "last-used"
+    return None, "none"
+
+
+def find_brand_dir() -> Optional[Path]:
+    return brand_source()[0]
 
 
 def set_active_brand(brand_dir: Path) -> None:
     home = funnelwise_home()
     home.mkdir(parents=True, exist_ok=True)
-    _active_brand_file().write_text(str(Path(brand_dir).expanduser().resolve()) + "\n", encoding="utf-8")
+    resolved = Path(brand_dir).expanduser().resolve()
+    previous = _active_brand_file()
+    if previous.is_file():  # brands selected before brands.json existed stay known
+        prev = Path(previous.read_text(encoding="utf-8").strip()).expanduser()
+        if (prev / BRAND_FILE).is_file():
+            register_brand(prev)
+    _active_brand_file().write_text(str(resolved) + "\n", encoding="utf-8")
+    register_brand(resolved)
+
+
+def register_brand(brand_dir: Path) -> None:
+    """Add a brand folder to ~/.funnelwise/brands.json (paths only, no secrets)."""
+    resolved = str(Path(brand_dir).expanduser().resolve())
+    folders = _registered()
+    if resolved not in folders:
+        funnelwise_home().mkdir(parents=True, exist_ok=True)
+        tmp = _registry_file().with_suffix(".tmp")
+        tmp.write_text(json.dumps({"brands": folders + [resolved]}, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(_registry_file())
+
+
+def _registered() -> List[str]:
+    try:
+        data = json.loads(_registry_file().read_text(encoding="utf-8"))
+        return [str(x) for x in data.get("brands", []) if isinstance(x, str)]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def known_brand_dirs() -> List[Path]:
+    """Brand folders this computer has used that still have a brand.yaml (the current one included)."""
+    out = []  # type: List[Path]
+    candidates = _registered()
+    marker = _active_brand_file()
+    if marker.is_file():
+        candidates.append(marker.read_text(encoding="utf-8").strip())
+    for c in candidates:
+        p = Path(c).expanduser()
+        if (p / BRAND_FILE).is_file() and p.resolve() not in [q.resolve() for q in out]:
+            out.append(p)
+    return out
+
+
+def known_brands() -> List[Dict[str, str]]:
+    """Name, slug and folder of every known brand folder that loads; broken ones are skipped."""
+    out = []  # type: List[Dict[str, str]]
+    for d in known_brand_dirs():
+        try:
+            b = load_brand(d)
+        except ToolError:
+            continue
+        out.append({"name": b.name, "slug": b.slug, "folder": str(d)})
+    return out
 
 
 _SYNCED_PARTS = ("dropbox", "google drive", "googledrive", "my drive", "onedrive", "box", "pcloud drive", "icloud drive")
@@ -301,6 +372,16 @@ class Brand:
 
     def notes_dir(self) -> Path:
         return self.dir / "notes"
+
+
+def slug_owner(slug: str, folder: Path) -> Optional[str]:
+    """The name of another known brand folder with this slug, if any. Two brands with the same slug would
+    share the home credentials folder for that slug, so a second one must pick a different short name."""
+    me = Path(folder).expanduser().resolve()
+    for b in known_brands():
+        if b["slug"] == slug and Path(b["folder"]).resolve() != me:
+            return b["name"]
+    return None
 
 
 def load_brand(brand_dir: Optional[Path] = None) -> Brand:
