@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-07)
+
+Upgrading from 0.1.0 replaces the third-party YouTube, Instagram and Facebook servers, which had
+posting and deleting tools and read YouTube Analytics for whichever channel signed in (zeros for
+Brand Account channels).
+
+- The brand folder is a **project**: setup writes a `CLAUDE.md` with the brand's working rules
+  and a section for the user's standing notes; `fw_use_brand` adds it to older brand folders.
+  Onboarding tells the user to open the folder as the project (Claude Desktop → Code).
+- YouTube sign-in always shows Google's account chooser, so the Brand Account channel can be picked.
+- README rewritten for a first-time user: what access is needed, install, everyday use, updating.
 
 - Own read-only servers for **YouTube** (Data + Analytics API, terminal-free Google sign-in),
   **Instagram** and **Facebook** (one Meta System User token). Metricool removed as a path.

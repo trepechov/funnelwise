@@ -102,14 +102,30 @@ def fw_brand() -> dict:
 @server.tool()
 def fw_use_brand(folder: str) -> dict:
     """Make an existing brand folder the active one (for hosts that don't start in the brand folder).
+    Also adds any missing standard files (folders, README.md, the project CLAUDE.md); edits are kept.
 
     Args:
         folder: Absolute path of a folder that contains brand.yaml.
     """
     d = Path(folder).expanduser()
     brand = load_brand(d)
+    _add_skeleton(d)
     set_active_brand(d)
     return {"active": str(d), "brand": brand.name}
+
+
+def _add_skeleton(d: Path) -> None:
+    """Create the brand folder's subfolders and copy missing template files (README.md, CLAUDE.md).
+    Never overwrites: the user may have edited them."""
+    skeleton = PLUGIN_ROOT / "templates" / "brand-folder"
+    for f in FOLDERS:
+        (d / f).mkdir(exist_ok=True)
+    for src in list(skeleton.rglob("README.md")) + [skeleton / "CLAUDE.md"]:
+        dest = d / src.relative_to(skeleton)
+        if src.is_file() and not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+
 
 
 @server.tool()
@@ -146,13 +162,7 @@ def fw_init_brand(folder: str, name: str, language: str, website: str = "", shor
     if errors:
         raise ToolError("Not created:\n- " + "\n- ".join(errors))
     d.mkdir(parents=True, exist_ok=True)
-    skeleton = PLUGIN_ROOT / "templates" / "brand-folder"
-    for f in FOLDERS:
-        (d / f).mkdir(exist_ok=True)
-    for src in skeleton.rglob("README.md"):
-        dest = d / src.relative_to(skeleton)
-        if not dest.exists():
-            dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    _add_skeleton(d)
     _write_brand_yaml(d, data)
     gitignore = d / ".gitignore"
     if not gitignore.exists():

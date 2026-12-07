@@ -133,6 +133,7 @@ def test_youtube_authorize_url_pkce(brand_dir):
         youtube._authorize_url(youtube.Account(load_brand()), "verifier", "st")).query))
     assert q["code_challenge"] == base64.urlsafe_b64encode(hashlib.sha256(b"verifier").digest()).rstrip(b"=").decode()
     assert q["scope"] == youtube.SCOPES and "upload" not in q["scope"] and q["access_type"] == "offline"
+    assert "select_account" in q["prompt"].split()  # Brand Account channels must be pickable every time
 
 
 def _token_response(**extra):

@@ -19,44 +19,63 @@ month with July"*. Reports reuse the saved data.
 deleting and messaging tools of other connectors too. Each connector is pinned to your brand's own
 account from `brand.yaml`. Credentials stay on your computer; nothing is sent to us.
 
-> Status: **0.1.0, pilot**. Built for Claude Desktop (Cowork tasks) on macOS and for Claude Code.
+> Status: **0.2.0, pilot**. Built for Claude Desktop (Code and Cowork) on macOS and for Claude Code.
 > See `docs/spikes/` for what is verified and what isn't yet.
 
-## Requirements
+## Before you start
 
-- **Claude Desktop** (macOS, Cowork tasks) or **Claude Code**.
-- **Python 3.9+** as `python3`. Preinstalled on macOS; on a new Mac the first `python3` run may ask
-  to install the Command Line Tools (or run `xcode-select --install` once). No packages to install.
-- **`openssl`** for the Google key (preinstalled on macOS and Linux).
-- Nothing else: no `uv`, Node, `git` or pip packages. PyYAML, Jinja2 and MarkupSafe are vendored.
-- Windows is not supported yet.
-- Every platform uses the brand's own credentials on Funnelwise's local servers: no third-party
-  data service in between. See "How connecting works" below.
-- Not yet tested on a completely clean machine; the pilot kit in `docs/pilot/` covers that check.
+About an hour the first time, mostly spent in the platforms' own settings. You need:
+
+- **A Mac** with Claude Desktop (or Claude Code). Windows isn't supported yet.
+- **Admin access to the brand's accounts:**
+  - Google Analytics 4: Administrator of the property. Search Console: Owner of the property.
+  - YouTube: **Owner or Manager of the channel's Brand Account** (Google Account → Brand accounts).
+    Channel permissions given only inside YouTube Studio aren't enough for the API.
+  - Facebook + Instagram: admin of the Page in a Meta business portfolio, with Instagram as a
+    Business or Creator account linked to the Page.
+  - TikTok: the account's login. Spotify: any Spotify account, used to create a free developer app.
+- A **Google Cloud** account (free) for the Google key and the YouTube sign-in. The setup walks you through it.
+
+Nothing to install by hand: macOS already has `python3` and `openssl`. On a brand-new Mac, the
+first `python3` run may ask to install the Command Line Tools; accept it.
 
 ## Install
 
-1. Install the plugin from GitHub:
-   - **Claude Desktop (Mac):** Claude menu → **Settings** → **Plugins** → **Add** → add marketplace →
-     enter `trepechov/funnelwise` → find **Funnelwise** → **Install**, and check it is switched on.
-   - **Claude Code:**
+1. **Add the plugin.**
+   - **Claude Desktop:** open a **Code** session (any folder) and type
+     `/plugin marketplace add trepechov/funnelwise`, then `/plugin install funnelwise@funnelwise`.
+     In Cowork you can also use Settings → Plugins → Add marketplace → `trepechov/funnelwise`.
+   - **Claude Code in a terminal:**
      ```bash
      claude plugin marketplace add trepechov/funnelwise
      claude plugin install funnelwise@funnelwise
      ```
-     (or inside a session: `/plugin marketplace add trepechov/funnelwise`, then `/plugin install funnelwise@funnelwise`).
-2. Open a **new** Cowork task (or a Claude Code session) in an empty folder, or in the folder you
-   want for the brand.
-3. Say **"Set up my brand"** (or run `/funnelwise:onboarding`). The setup asks for the brand name,
-   language and your goal, then connects each platform one at a time, and you do every sign-in yourself:
-   Google key for GA4 + Search Console, YouTube sign-in, one Meta token for Instagram and Facebook,
-   TikTok sign-in, and the Spotify app values. Secrets go into files Funnelwise opens in your text
-   editor, never into the chat. Each connection is tested live straight away.
-   Skip any platform and come back to it later with *"connect TikTok"*.
-4. Check everything at any time with *"check my connections"* (`connection-check`).
+2. **Create the brand's project folder**, e.g. `Documents/Funnelwise – <Brand>` (empty is fine).
+3. **Open that folder as a project:** Claude Desktop → **Code** → new session → choose the folder
+   (Claude Code: `cd` into it and run `claude`).
+4. Say **"Set up my brand"** (or `/funnelwise:onboarding`). Four short steps: brand details, its
+   channels, your role and goal, then connecting each platform with a live check and a first
+   report. Secrets go into files Funnelwise opens in your text editor, never into the chat.
+   Skip any platform and add it later with *"connect TikTok"*.
 
-Updating: `claude plugin marketplace update funnelwise`, then restart the session (Desktop: Settings →
-Plugins shows the update).
+Setup writes a `CLAUDE.md` into the folder: it gives Claude the brand's context every time you
+open the project, and its last section is yours for standing instructions (tone, audience, what
+every report should include).
+
+## Everyday use
+
+Open the brand folder as the project and ask in your own words, in any language:
+
+- *"What can I do?"*: reports suggested for your role and goal.
+- *"Check my connections"*
+- *"Make a media kit"*, *"Where can we get more Google traffic?"*, *"Which videos work best?"*
+- *"Compare 2026 with 2025 for our New Year presentation, as slides"*: anything custom.
+
+Reports land in `reports/`, their numbers in `data/`, so *"what changed since last month?"* works.
+
+**Updating:** `/plugin marketplace update funnelwise`, then `/plugin update funnelwise@funnelwise`
+(terminal: `claude plugin marketplace update funnelwise && claude plugin update funnelwise@funnelwise`),
+then start a new session.
 
 ## How connecting works
 
@@ -72,6 +91,7 @@ Plugins shows the update).
 
 ```
 Funnelwise – <Brand>/
+├── CLAUDE.md      project context Claude reads at every start, plus your own standing notes
 ├── brand.yaml     name, report language, colours, one account ID per platform, competitors, sponsors
 ├── reports/       <topic>-<YYYY-MM>.md / .html
 ├── data/          <topic>-<YYYY-MM>.json: the numbers behind each report
@@ -98,7 +118,7 @@ snapshot of the same topic (`fw_diff_snapshot`). KPI definitions: `reference/met
 | Path | Contents |
 |---|---|
 | `.claude-plugin/` | `plugin.json`, `marketplace.json` |
-| `.mcp.json` | The 5 own MCP servers |
+| `.mcp.json` | The 8 own MCP servers |
 | `servers/` | `core.py` (brand folder, credentials, snapshots, reports, catalog), `ga4.py`, `search_console.py`, `spotify.py`, `tiktok.py`, `youtube.py`, `instagram.py`, `facebook.py`; `lib/` shared code; `_vendor/` PyYAML, Jinja2, MarkupSafe |
 | `hooks/` | `session_start.py` (brand scope summary), `write_guard.py` (read-only + scope guard), `secret_guard.py` (keeps Claude out of credential files) |
 | `skills/` | The six skills |

@@ -27,6 +27,9 @@ usually a marketer opening Funnelwise for the first time, not a developer.
 
 Call `fw_brand`, without saying anything about the result yet.
 - **"No brand folder found"** → send the welcome, then step 1.
+- **A brand exists, but this session's working folder is not the brand folder** → `fw_use_brand(folder)`
+  (adds the project files if missing), and in one sentence suggest opening that folder as the
+  project next time so Claude always starts with this brand.
 - **A brand exists** → send the welcome with "you're partly set up", then resume at the first
   unfinished step: brand details not confirmed by the user in this flow → step 1 (show and confirm);
   `brand.channels` missing → step 2; no `profile` → step 3; `channels_not_connected` or
@@ -48,8 +51,11 @@ Ask, one per message:
 2. **Short name** or abbreviation, optional (example: *"Acme"*).
 3. **Website**, optional (example: *https://www.acme.com*).
 4. **Report language** (multiple choice: the chat language, English, and other likely ones).
-5. **Folder** for reports and data: suggest the current working folder if it is empty or already
-   named after the brand, otherwise `~/Documents/Funnelwise – <Brand>`.
+5. **Folder** for reports and data. This folder becomes the brand's **project**: the user opens it
+   in Claude every time (Claude Desktop → Code → choose the folder, or `claude` started in it).
+   Suggest the current working folder if it is empty or already named after the brand. If the
+   session runs in a temporary folder (a path containing `scratch`, `/tmp/` or `/private/`), suggest
+   `~/Documents/Funnelwise – <Brand>` instead.
 
 Then show a short summary (name, short name, website, language, folder) and ask **"Is this right?"**
 (Yes / Change something). Only after "yes": `fw_init_brand(folder, name, language, website, short)`
@@ -155,3 +161,10 @@ serves their goal, and offer to run it now.
 
 **Recap** (short): brand folder, channels connected ✅ and still to connect ⏳, the profile, and
 that "what can I do?" shows everything else and "connect my accounts" resumes setup.
+
+**How to come back** (always include it, in plain words): open the brand folder as the project
+(Claude Desktop → Code → choose the folder; Claude Code: start `claude` in it). The folder's
+`CLAUDE.md` gives Claude the brand's context at every start, and its "Notes for this brand" section
+is where the user writes standing instructions (tone, audience, what every report should include).
+If this session's working folder is not the brand folder, say so and suggest starting a new
+session in it.

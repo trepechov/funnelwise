@@ -18,7 +18,8 @@ def test_onboarding_flow_end_to_end(tmp_path):
     folder = tmp_path / "Funnelwise – Nova"
     out = core.fw_init_brand(str(folder), "Nova Coffee", "de", website="https://nova.example", short="Nova")
     assert out["brand"]["language"] == "de" and out["not_connected"][0] == "ga4"
-    assert {p.name for p in folder.iterdir()} >= {"brand.yaml", "reports", "data", "notes", "README.md", ".gitignore"}
+    assert {p.name for p in folder.iterdir()} >= {"brand.yaml", "reports", "data", "notes", "README.md", ".gitignore",
+                                                  "CLAUDE.md"}
     assert find_brand_dir() == folder.resolve()  # active-brand marker set
     with pytest.raises(ToolError, match="already exists"):
         core.fw_init_brand(str(folder), "Nova Coffee", "de")
@@ -151,3 +152,13 @@ def test_core_server_over_stdio(brand_dir):
     assert len(tools["result"]["tools"]) == len(core.server.tools)
     assert json.loads(brand["result"]["content"][0]["text"])["brand"]["name"] == "Acme Outdoor"
     assert bad["result"]["isError"] and "lowercase" in bad["result"]["content"][0]["text"]
+
+
+def test_use_brand_adds_missing_project_files_without_overwriting(tmp_path):
+    folder = tmp_path / "Funnelwise – Nova"
+    core.fw_init_brand(str(folder), "Nova Coffee", "de")
+    (folder / "CLAUDE.md").unlink()
+    (folder / "README.md").write_text("mine", encoding="utf-8")
+    core.fw_use_brand(str(folder))
+    assert "Funnelwise brand project" in (folder / "CLAUDE.md").read_text(encoding="utf-8")
+    assert (folder / "README.md").read_text(encoding="utf-8") == "mine"

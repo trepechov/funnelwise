@@ -147,7 +147,7 @@ def _challenge(verifier: str) -> str:
 def _authorize_url(acct: Account, verifier: str, state: str) -> str:
     return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
         "client_id": acct.client_id, "redirect_uri": REDIRECT_URI, "response_type": "code", "scope": SCOPES,
-        "access_type": "offline", "prompt": "consent", "state": state,
+        "access_type": "offline", "prompt": "select_account consent", "state": state,
         "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
     })
 
