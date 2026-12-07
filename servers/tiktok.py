@@ -209,18 +209,25 @@ server = Server("funnelwise-tiktok", instructions=(
 
 
 @server.tool()
-def tiktok_login_start() -> dict:
+def tiktok_login_start(open_in_browser: bool = False) -> dict:
     """Start the one-time TikTok sign-in for the brand's account. Returns a link to open. If it is opened on
     this computer, the sign-in completes by itself; check with tiktok_login_status. If the account owner is
-    elsewhere, send them the link and complete it with tiktok_login_finish."""
+    elsewhere, send them the link and complete it with tiktok_login_finish.
+
+    Args:
+        open_in_browser: Also open the link in this computer's default browser. Leave False when you will
+            open it yourself in a browser you control (e.g. the user's Chrome).
+    """
     acct = Account(load_brand())
     pending = _new_pending(acct)
     _listener.update(result=None, error=None)
     t = threading.Thread(target=_listen, args=(acct, pending), daemon=True)
     _listener["thread"] = t
     t.start()
+    link = _authorize_url(acct, pending["verifier"], pending["state"])
+    opened = open_in_browser and webbrowser.open(link)
     return {
-        "login_link": _authorize_url(acct, pending["verifier"], pending["state"]),
+        "login_link": link, "opened_in_browser": bool(opened),
         "log_in_as": f"@{acct.username}",
         "same_computer": "Open the link, log in and approve. Then call tiktok_login_status.",
         "other_computer": ("Send the link to the account owner. After approving, their browser shows a page that "

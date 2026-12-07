@@ -255,18 +255,25 @@ server = Server("funnelwise-youtube", instructions=(
 
 
 @server.tool()
-def youtube_login_start() -> dict:
+def youtube_login_start(open_in_browser: bool = False) -> dict:
     """Start the one-time Google sign-in for the brand's YouTube channel. Returns a link to open. Opened on
     this computer, the sign-in completes by itself; check with youtube_login_status. If the channel owner is
-    elsewhere, send them the link and complete it with youtube_login_finish."""
+    elsewhere, send them the link and complete it with youtube_login_finish.
+
+    Args:
+        open_in_browser: Also open the link in this computer's default browser. Leave False when you will
+            open it yourself in a browser you control (e.g. the user's Chrome).
+    """
     acct = Account(load_brand())
     pending = _new_pending(acct)
     _listener.update(result=None, error=None)
     t = threading.Thread(target=_listen, args=(acct, pending), daemon=True)
     _listener["thread"] = t
     t.start()
+    link = _authorize_url(acct, pending["verifier"], pending["state"])
+    opened = open_in_browser and webbrowser.open(link)
     return {
-        "login_link": _authorize_url(acct, pending["verifier"], pending["state"]),
+        "login_link": link, "opened_in_browser": bool(opened),
         "sign_in_as": f"an Owner or Manager of channel {acct.channel_id}; choose the brand's channel if Google asks",
         "same_computer": "Open the link, sign in and allow. If Google warns the app isn't verified, choose "
                          "Advanced → continue (it is the brand's own app). Then call youtube_login_status.",

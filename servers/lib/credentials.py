@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -183,6 +185,92 @@ def write_credential(brand: Brand, kind: str, data: dict) -> Path:
         json.dump(data, f, indent=2)
     tmp.replace(path)
     return path
+
+
+# Light format checks for values pasted from the clipboard: catch "copied the wrong thing" without ever
+# showing the value. kind -> field -> (check, what it should look like)
+PASTE_CHECKS = {
+    "google-oauth-client": {
+        "installed.client_id": (lambda v: v.endswith(".apps.googleusercontent.com"),
+                                "a Client ID ending in .apps.googleusercontent.com"),
+        "installed.client_secret": (lambda v: len(v) >= 20 and " " not in v, "a Client secret (one word, 20+ characters)"),
+    },
+    "meta": {"access_token": (lambda v: v.startswith("EAA") and len(v) > 100 and " " not in v,
+                              "a long token starting with EAA")},
+    "spotify": {
+        "client_id": (lambda v: len(v) == 32 and v.isalnum(), "a 32-character Client ID"),
+        "client_secret": (lambda v: len(v) == 32 and v.isalnum(), "a 32-character Client secret"),
+    },
+    "tiktok": {
+        "client_key": (lambda v: 10 <= len(v) <= 64 and " " not in v, "a Client key (one word)"),
+        "client_secret": (lambda v: 20 <= len(v) <= 128 and " " not in v, "a Client secret (one word)"),
+    },
+}
+
+
+def read_clipboard() -> str:
+    if sys.platform != "darwin":
+        raise ToolError("Saving from the clipboard works on macOS only. Use fw_prepare_credentials and paste the "
+                        "value into the file it opens instead.")
+    try:
+        out = subprocess.run(["pbpaste"], capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ToolError("Couldn't read the clipboard. Use fw_prepare_credentials and paste into the file instead.")
+    return out.stdout.decode("utf-8", "replace").strip()
+
+
+def clear_clipboard() -> None:
+    try:
+        subprocess.run(["pbcopy"], input=b"", timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def save_field_from_clipboard(brand: Brand, kind: str, field: str) -> Dict[str, object]:
+    """Put the clipboard's text into one field of a credential file without returning it. The file is created
+    from its template if missing; other fields are kept. The clipboard is cleared after a successful save."""
+    filename, required = check_kind(kind)
+    checks = PASTE_CHECKS.get(kind, {})
+    short = {k.split(".")[-1]: k for k in required}
+    field = short.get(field, field)
+    if field not in checks:
+        raise ToolError(f"`{field}` can't be saved from the clipboard for {kind}. Fields: "
+                        f"{', '.join(k.split('.')[-1] for k in checks) or 'none (use fw_import_credential)'}.")
+    value = read_clipboard()
+    ok, looks_like = checks[field]
+    if not value:
+        raise ToolError("The clipboard is empty. Click the Copy button next to the value (or select it and press "
+                        "Cmd+C), then try again.")
+    if not ok(value):
+        raise ToolError(f"The clipboard doesn't hold {looks_like} ({len(value)} characters copied). Nothing was "
+                        "saved. Copy the right value and try again.")
+    d = brand.credentials_dir()
+    _secure_dir(d)
+    path = d / filename
+    data = None
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            data = None
+    if not isinstance(data, dict):
+        data = json.loads(json.dumps(TEMPLATES.get(kind, {})))
+    node = data
+    parts = field.split(".")
+    for part in parts[:-1]:
+        node = node.setdefault(part, {})
+    node[parts[-1]] = value
+    missing = _missing_keys(data, required)
+    if not missing:
+        data.pop(HELP_KEY, None)
+    tmp = d / (filename + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, indent=2)
+    tmp.replace(path)
+    clear_clipboard()
+    return {"saved": field.split(".")[-1], "characters": len(value), "file": str(path),
+            "still_to_fill": [m.split(".")[-1] for m in missing], "clipboard": "cleared"}
 
 
 def import_credential_file(brand: Brand, kind: str, source_path: str) -> Path:

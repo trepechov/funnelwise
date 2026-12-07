@@ -11,6 +11,7 @@ ready-made skills:
 | `seo-opportunities` | A prioritised list of page changes from Search Console: queries to push into the top 3, titles to rewrite, pages competing with each other, indexing problems |
 | `content-performance` | Which videos and posts work (age-fair, against your own channel median), the patterns behind them, first changes to make |
 | `onboarding`, `start`, `connection-check` | Set up a brand, see what you can do, check every connection |
+| `team-access` | Hand a connected brand to a colleague as one password-protected file, or import one |
 
 Ask for anything else too: *"make a one-pager for a tyre brand in Bulgarian"*, *"compare this
 month with July"*. Reports reuse the saved data.
@@ -19,7 +20,7 @@ month with July"*. Reports reuse the saved data.
 deleting and messaging tools of other connectors too. Each connector is pinned to your brand's own
 account from `brand.yaml`. Credentials stay on your computer; nothing is sent to us.
 
-> Status: **0.2.0, pilot**. Built for Claude Desktop (Code and Cowork) on macOS and for Claude Code.
+> Status: **0.3.0, pilot**. Built for Claude Desktop (Code and Cowork) on macOS and for Claude Code.
 > See `docs/spikes/` for what is verified and what isn't yet.
 
 ## Before you start
@@ -58,6 +59,15 @@ first `python3` run may ask to install the Command Line Tools; accept it.
    report. Secrets go into files Funnelwise opens in your text editor, never into the chat.
    Skip any platform and add it later with *"connect TikTok"*.
 
+**Let Claude do the clicking.** With [Claude in Chrome](https://claude.com/chrome) installed,
+choose *"do the clicking for me in my browser"* during setup. Claude creates the Google project,
+the Meta app and the TikTok and Spotify apps in your own Chrome. You type passwords, pick
+accounts and click the final **Allow**. Whenever a page shows a key, you click its Copy button and
+Funnelwise saves it straight from the clipboard, so Claude never sees it.
+
+**A colleague already connected the brand?** Ask them for a keys file (below) and say *"a
+colleague sent me the Funnelwise keys"* instead: setup takes two minutes.
+
 Setup writes a `CLAUDE.md` into the folder: it gives Claude the brand's context every time you
 open the project, and its last section is yours for standing instructions (tone, audience, what
 every report should include).
@@ -72,6 +82,11 @@ Open the brand folder as the project and ask in your own words, in any language:
 - *"Compare 2026 with 2025 for our New Year presentation, as slides"*: anything custom.
 
 Reports land in `reports/`, their numbers in `data/`, so *"what changed since last month?"* works.
+
+**Sharing with a colleague:** *"export the keys for a colleague"* packs every key and sign-in of
+the brand into one file, encrypted with a password you type in a macOS window (never in the
+chat). Send the file and the password through different channels. Whoever has both can read the
+brand's data until the keys are revoked; the export result says how to revoke each one.
 
 **Updating:** `/plugin marketplace update funnelwise`, then `/plugin update funnelwise@funnelwise`
 (terminal: `claude plugin marketplace update funnelwise && claude plugin update funnelwise@funnelwise`),

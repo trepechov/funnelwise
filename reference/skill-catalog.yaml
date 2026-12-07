@@ -64,6 +64,17 @@ skills:
     metrics: []
     next: []
 
+  team-access:
+    status: available
+    use_case: Setup
+    summary: 'Share the connected brand with a colleague as one password-protected file, or import such a file and skip setup.'
+    roles: [all]
+    example_goals: ["give my colleague access", "a colleague sent me the keys"]
+    needs: {}
+    metrics: []
+    next:
+      - {skill: connection-check, why: Confirm every platform works after importing.}
+
   connection-check:
     status: available
     use_case: Setup

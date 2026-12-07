@@ -26,6 +26,9 @@ usually a marketer opening Funnelwise for the first time, not a developer.
 ## 0. Where are we? (silent)
 
 Call `fw_brand`, without saying anything about the result yet.
+- **The user has a Funnelwise keys archive** (a `.fwkeys` file from a colleague, or they say a
+  colleague "sent the keys"): follow the `team-access` skill's import part instead of steps 1, 2
+  and 4, then do step 3 (the profile is personal) and suggest the first report.
 - **"No brand folder found"** → send the welcome, then step 1.
 - **A brand exists, but this session's working folder is not the brand folder** → `fw_use_brand(folder)`
   (adds the project files if missing), and in one sentence suggest opening that folder as the
@@ -42,6 +45,9 @@ Call `fw_brand`, without saying anything about the result yet.
 > 1. your brand · 2. your channels · 3. about you · 4. connect them and run a first report.
 >
 > Funnelwise only reads your data. It never posts, replies or deletes anything.
+>
+> If a colleague already connected this brand and sent you a Funnelwise keys file, tell me: setup
+> then takes two minutes.
 
 ## Step 1 of 4: your brand
 
@@ -116,6 +122,13 @@ Show the list with a rough time per platform and the order you suggest, **goal f
 website first, then the channels by audience size). The user may reorder or skip any; a skipped
 platform stays on the list for next time.
 
+**Ask once how to do the setup** (multiple choice):
+- *"Do the clicking for me in my browser"*: Claude works in the user's Chrome; the user signs in,
+  picks accounts and clicks the final Allow. Offer this first when a browser tool is available
+  (Claude in Chrome, or the built-in browser). Follow `reference/connector-guides/browser-setup.md`
+  together with each platform's guide.
+- *"Guide me, I'll click myself"*: the platform guides step by step.
+
 For each platform, follow its guide in `reference/connector-guides/`:
 
 | Platform | Path (all `via: own`) | Credential | Guide |
@@ -138,7 +151,8 @@ Rules while connecting:
   opens it in the user's text editor. Tell them: replace each `<paste …>` text, keep the quotes,
   save, then say "done". Check with `fw_connection_status` (it names unfilled fields, never values).
   Downloaded files (Google key, Google client): `fw_import_credential(kind, path)`, then tell them
-  to delete the download. If the user pastes a secret into the chat anyway, don't repeat it; save
+  to delete the download. A value shown on a web page with a Copy button (browser setup): the user
+  copies it, then `fw_paste_credential(kind, field)` saves it from the clipboard without showing it. If the user pastes a secret into the chat anyway, don't repeat it; save
   it with `fw_save_credential` and suggest rotating it later. Never open, search or edit credential
   files yourself (a hook blocks it).
 - **Where the keys live**, in one sentence: in the brand folder's hidden `.credentials` folder, or,
@@ -161,6 +175,9 @@ serves their goal, and offer to run it now.
 
 **Recap** (short): brand folder, channels connected ✅ and still to connect ⏳, the profile, and
 that "what can I do?" shows everything else and "connect my accounts" resumes setup.
+
+**Sharing with the team** (one line): once connected, *"export the keys for a colleague"* makes a
+password-protected file so a teammate skips this setup (`team-access` skill).
 
 **How to come back** (always include it, in plain words): open the brand folder as the project
 (Claude Desktop → Code → choose the folder; Claude Code: start `claude` in it). The folder's

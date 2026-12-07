@@ -9,8 +9,10 @@ naming contract, and diffs a snapshot against the previous one.
 from __future__ import annotations
 
 import copy
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -20,6 +22,7 @@ from lib import PLUGIN_ROOT, bootstrap  # noqa: E402
 bootstrap()
 import yaml  # noqa: E402  (vendored)
 
+from lib import bundle  # noqa: E402
 from lib import credentials as creds  # noqa: E402
 from lib import snapshots  # noqa: E402
 from lib.mcp_stdio import Server, ToolError  # noqa: E402
@@ -320,6 +323,20 @@ def fw_import_credential(kind: str, source_path: str) -> dict:
 
 
 @server.tool()
+def fw_paste_credential(kind: str, field: str) -> dict:
+    """Save one secret value from the clipboard into this brand's private credentials file, without it ever
+    passing through the chat: the value is never returned, only its length. Use it after the user (or a
+    browser Copy button the user clicked) copied the value. Checks the format, then clears the clipboard. macOS.
+
+    Args:
+        kind: meta (field access_token), google-oauth-client (client_id, client_secret),
+            spotify (client_id, client_secret), tiktok (client_key, client_secret).
+        field: The field the clipboard holds, e.g. "client_secret".
+    """
+    return creds.save_field_from_clipboard(load_brand(), kind, field)
+
+
+@server.tool()
 def fw_save_credential(kind: str, values: dict) -> dict:
     """Save credential values (e.g. a Spotify client ID and secret) to this brand's private credentials folder.
     Values typed into the chat are part of the conversation: prefer fw_prepare_credentials (the user fills a
@@ -333,6 +350,99 @@ def fw_save_credential(kind: str, values: dict) -> dict:
         raise ToolError("Google credentials come as a downloaded file: use fw_import_credential.")
     brand = load_brand()
     return {"saved_to": str(creds.write_credential(brand, kind, values))}
+
+
+@server.tool()
+def fw_export_credentials(destination_folder: str = "", include_brand_settings: bool = True) -> dict:
+    """Pack all of this brand's saved credentials and sign-ins into one password-encrypted archive (.fwkeys)
+    for a team member, who imports it with fw_import_credentials and skips the setup. The user types the
+    password in a macOS window (twice), never in the chat. Tell them to send the password separately from
+    the file and that anyone holding both can read the brand's data until the keys are revoked.
+
+    Args:
+        destination_folder: Where to write the archive. Default: ~/Downloads.
+        include_brand_settings: Also include brand.yaml (no secrets), so the colleague gets the same brand
+            and accounts in one step.
+    """
+    brand = load_brand()
+    cred_dir = brand.credentials_dir()
+    dest = Path(destination_folder).expanduser() if destination_folder else Path.home() / "Downloads"
+    if dest.resolve() == cred_dir.resolve() or cred_dir.resolve() in dest.resolve().parents:
+        raise ToolError("Choose a folder outside the credentials folder, e.g. Downloads.")
+    payload = bundle.build(cred_dir, brand.name, brand.dir / BRAND_FILE if include_brand_settings else None)
+    password = bundle.ask_password("export", confirm=True)
+    path = dest / f"{brand.slug}-funnelwise-keys-{time.strftime('%Y-%m-%d')}{bundle.EXTENSION}"
+    bundle.write_private(path, bundle.encrypt(payload, password))
+    return {
+        "archive": str(path),
+        "contains": [p.name for p in bundle.credential_files(cred_dir)] + (["brand.yaml"] if include_brand_settings else []),
+        "send_safely": "Send the file and the password through different channels. Delete the file once imported.",
+        "risk": ("Anyone with the file and the password can read this brand's data with these keys (read-only) "
+                 "until they are revoked: Google service-account key (Cloud console → the service account → Keys), "
+                 "YouTube sign-in (myaccount.google.com → Security → Third-party connections), Meta System User "
+                 "token (Business settings → System users → Revoke tokens), TikTok/Spotify (their developer apps)."),
+    }
+
+
+@server.tool()
+def fw_import_credentials(archive_path: str, folder: str = "", overwrite: bool = False) -> dict:
+    """Import a .fwkeys archive made by fw_export_credentials: saves its credentials and sign-ins for the brand,
+    so no setup or sign-in is needed. The user types the archive password in a macOS window, never in the chat.
+
+    Args:
+        archive_path: Absolute path of the .fwkeys file, e.g. ~/Downloads/acme-funnelwise-keys-2026-12-07.fwkeys.
+        folder: Brand folder to import into. Empty = the active brand. A folder without brand.yaml is set up
+            from the archive's brand settings (created if missing).
+        overwrite: Replace credential files that already exist. Default: keep existing ones and report them.
+    """
+    src = Path(archive_path).expanduser()
+    try:
+        blob = src.read_bytes()
+    except OSError:
+        raise ToolError(f"Can't open {src}.")
+    if not blob.startswith(bundle.MAGIC):
+        raise ToolError("This is not a Funnelwise keys archive (.fwkeys).")
+    content = bundle.read(bundle.decrypt(blob, bundle.ask_password("import", confirm=False)))
+    archived_brand = content["manifest"].get("brand", "")
+    if folder:
+        d = Path(folder).expanduser()
+        if not (d / BRAND_FILE).exists():
+            if not content["brand_yaml"]:
+                raise ToolError(f"{d} has no brand.yaml and the archive carries none: set up the brand first.")
+            d.mkdir(parents=True, exist_ok=True)
+            bundle.write_private(d / BRAND_FILE, content["brand_yaml"])
+            os.chmod(d / BRAND_FILE, 0o644)
+            _add_skeleton(d)
+            gitignore = d / ".gitignore"
+            if not gitignore.exists():
+                gitignore.write_text(".credentials/\n*.tmp\n", encoding="utf-8")
+        brand = load_brand(d)
+        set_active_brand(d)
+    else:
+        try:
+            brand = load_brand()
+        except ToolError:
+            raise ToolError("No brand folder is active. Pass the folder to import into; the archive can set it up.")
+    if archived_brand and archived_brand != brand.name:
+        raise ToolError(f"The archive is for \"{archived_brand}\", but the brand here is \"{brand.name}\". "
+                        "Nothing was imported.")
+    cred_dir = brand.credentials_dir()
+    creds._secure_dir(cred_dir)
+    imported, kept = [], []
+    for name, data in sorted(content["files"].items()):
+        dest = cred_dir / name
+        if dest.exists() and not overwrite:
+            kept.append(name)
+            continue
+        bundle.write_private(dest, data)
+        imported.append(name)
+    out = {"brand": brand.name, "folder": str(brand.dir), "imported": imported,
+           "next_step": "Run the connection-check skill to test every platform."}
+    if kept:
+        out["kept_existing"] = kept
+        out["note"] = "These already existed and were kept. Import again with overwrite=true to replace them."
+    out["delete_the_archive"] = f"Once everything works, delete {src}."
+    return out
 
 
 # ---------------------------------------------------------------------------

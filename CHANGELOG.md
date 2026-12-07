@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 (2026-12-07)
+
+- **Browser-assisted setup** (`reference/connector-guides/browser-setup.md`): Claude does the
+  clicking in the user's Chrome (or the built-in browser). The user signs in, picks accounts,
+  clicks the final Allow, and handles any screen that shows a secret.
+- `fw_paste_credential`: saves a copied secret from the macOS clipboard into the credentials file,
+  checks its format, returns only its length and clears the clipboard.
+- `youtube_login_start` / `tiktok_login_start` accept `open_in_browser`.
+- **Team access** (`team-access` skill): `fw_export_credentials` packs the brand's credentials,
+  sign-ins and (optionally) brand.yaml into a `.fwkeys` archive encrypted with
+  AES-256-CBC + PBKDF2 (system openssl) and authenticated with HMAC-SHA256.
+  `fw_import_credentials` restores it, and can set up a new brand folder from it. Passwords are
+  typed in a macOS window, never in the chat. Onboarding offers the import path.
+
 ## 0.2.0 (2026-12-07)
 
 Upgrading from 0.1.0 replaces the third-party YouTube, Instagram and Facebook servers, which had
