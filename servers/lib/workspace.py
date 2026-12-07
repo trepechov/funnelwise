@@ -8,11 +8,16 @@ Lookup order for the brand folder:
   1. $FUNNELWISE_BRAND_DIR
   2. the current directory or $CLAUDE_PROJECT_DIR, or any parent of them,
      that contains brand.yaml
-  3. the folder recorded in ~/.funnelwise/active-brand (written by
-     fw_use_brand / fw_init_brand), for hosts that start servers elsewhere.
-     This is only "the brand used last": with several brands it may not be the
-     one this session is about, so brand_source() reports it as "last-used" and
-     the session-start hook and onboarding ask the user to pick.
+  3. the brand this session picked (fw_use_brand / fw_init_brand), recorded in
+     ~/.funnelwise/sessions/<session id>, for sessions that don't run in the
+     brand folder. Every server of one session shares CLAUDE_CODE_SESSION_ID, so
+     two sessions set up or use two brands at the same time without touching
+     each other. Without a session id the session's folder is the key.
+  4. the folder recorded in ~/.funnelwise/active-brand: only "the brand used
+     last", by any session. With several brands it may not be the one this
+     session is about, so brand_source() reports it as "last-used", the
+     session-start hook and onboarding ask the user to pick, and tools that
+     write to a brand refuse until the session picks one (writable_brand_source).
 
 Every brand folder ever selected is listed in ~/.funnelwise/brands.json, so a
 marketer with several brands can see and switch between them (fw_list_brands).
@@ -30,9 +35,11 @@ Credentials never live in brand.yaml. Lookup order for the credentials folder:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -72,6 +79,19 @@ def _active_brand_file() -> Path:
     return funnelwise_home() / "active-brand"
 
 
+def _session_file() -> Path:
+    """Where this session's brand choice is kept. Key: the host's session id (shared by every server and
+    hook of one session); without one, the session's folder."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", sid):
+        folder = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+        sid = "dir-" + hashlib.sha256(str(Path(folder).resolve()).encode("utf-8")).hexdigest()[:24]
+    return funnelwise_home() / "sessions" / sid
+
+
+SESSION_PICK_DAYS = 90  # session choices older than this are deleted when a new one is written
+
+
 def _registry_file() -> Path:
     return funnelwise_home() / "brands.json"
 
@@ -85,7 +105,8 @@ def _walk_up(start: Path) -> Optional[Path]:
 
 def brand_source() -> Tuple[Optional[Path], str]:
     """The brand folder and how it was found: "env", "project" (this session's folder or a parent of it),
-    "last-used" (the active-brand marker: this session's folder is not a brand folder) or "none"."""
+    "session" (picked in this session with fw_use_brand / fw_init_brand), "last-used" (the active-brand
+    marker: picked by whichever session ran last) or "none"."""
     env = os.environ.get("FUNNELWISE_BRAND_DIR")
     if env:
         p = Path(env).expanduser()
@@ -97,12 +118,27 @@ def brand_source() -> Tuple[Optional[Path], str]:
         found = _walk_up(start.resolve())
         if found:
             return found, "project"
-    marker = _active_brand_file()
-    if marker.is_file():
-        p = Path(marker.read_text(encoding="utf-8").strip()).expanduser()
-        if (p / BRAND_FILE).is_file():
-            return p, "last-used"
+    for marker, source in ((_session_file(), "session"), (_active_brand_file(), "last-used")):
+        if marker.is_file():
+            p = Path(marker.read_text(encoding="utf-8").strip()).expanduser()
+            if (p / BRAND_FILE).is_file():
+                return p, source
     return None, "none"
+
+
+def writable_brand_source() -> Path:
+    """The brand folder for a tool that writes to it (settings, credentials, reports, data). Refuses a brand
+    that is only "last used" while other brands exist: another session may have picked it, and writing
+    there would put this session's keys or reports into the wrong brand."""
+    d, source = brand_source()
+    if source == "last-used" and len(known_brands()) > 1:
+        names = "; ".join(f"{b['name']} ({b['folder']})" for b in known_brands())
+        raise ToolError("Nothing was saved: this session hasn't picked a brand, and this computer has several: "
+                        f"{names}. Ask the user which brand this session is for, select it with "
+                        "fw_use_brand(folder), then repeat this step.")
+    if d is None:
+        load_brand()  # raises the usual "No brand folder found" guidance
+    return d  # type: ignore[return-value]
 
 
 def find_brand_dir() -> Optional[Path]:
@@ -119,6 +155,18 @@ def set_active_brand(brand_dir: Path) -> None:
         if (prev / BRAND_FILE).is_file():
             register_brand(prev)
     _active_brand_file().write_text(str(resolved) + "\n", encoding="utf-8")
+    pick = _session_file()
+    pick.parent.mkdir(parents=True, exist_ok=True)
+    cutoff = time.time() - SESSION_PICK_DAYS * 86400
+    for old in pick.parent.iterdir():
+        try:
+            if old.is_file() and old.stat().st_mtime < cutoff:
+                old.unlink()
+        except OSError:
+            pass
+    tmp = pick.parent / (pick.name + ".tmp")
+    tmp.write_text(str(resolved) + "\n", encoding="utf-8")
+    tmp.replace(pick)
     register_brand(resolved)
 
 

@@ -21,6 +21,7 @@ guard applies.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -156,6 +157,9 @@ def main() -> None:
         event = json.load(sys.stdin)
     except ValueError:
         return
+    sid = event.get("session_id") if isinstance(event, dict) else None
+    if isinstance(sid, str) and sid and not os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        os.environ["CLAUDE_CODE_SESSION_ID"] = sid  # so the brand this session picked is the one checked
     reason = decide(event)
     if reason:
         print(json.dumps({"hookSpecificOutput": {

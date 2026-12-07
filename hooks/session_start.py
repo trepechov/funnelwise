@@ -7,6 +7,7 @@ them in front of the model at the start of every session.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -79,6 +80,12 @@ def _utf8_stdio() -> None:
 
 def main() -> None:
     _utf8_stdio()
+    try:  # the hook input names the session: its brand choice (fw_use_brand) is kept per session
+        sid = json.load(sys.stdin).get("session_id")
+        if isinstance(sid, str) and sid and not os.environ.get("CLAUDE_CODE_SESSION_ID"):
+            os.environ["CLAUDE_CODE_SESSION_ID"] = sid
+    except (ValueError, AttributeError):
+        pass
     try:
         context = summary()
     except Exception as e:  # never break session start

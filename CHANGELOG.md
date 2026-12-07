@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 (2026-12-07)
+
+- **Two brands at the same time.** A brand picked in a session (setting it up, or choosing it) now
+  belongs to that session only. Before, sessions outside their brand folder shared one "last used"
+  brand, so setting up a second brand in another session could switch the first one and save its
+  keys into the wrong brand. Every server and hook of a session shares its session ID.
+- **Nothing is saved to a brand that is only "last used"** while there are several brands: saving
+  settings, keys, sign-ins, snapshots and reports asks which brand first.
+
 ## 0.3.2 (2026-12-07)
 
 - **Setup uses the access you already have.** Before opening any console, onboarding asks whether

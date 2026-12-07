@@ -32,7 +32,8 @@ DEMO_BRAND = {
 @pytest.fixture(autouse=True)
 def isolated_env(tmp_path, monkeypatch):
     """No test may see the developer's real brand folder, active-brand marker or credentials."""
-    for var in ("FUNNELWISE_BRAND_DIR", "FUNNELWISE_CREDENTIALS_DIR", "CLAUDE_PROJECT_DIR"):
+    for var in ("FUNNELWISE_BRAND_DIR", "FUNNELWISE_CREDENTIALS_DIR", "CLAUDE_PROJECT_DIR",
+                "CLAUDE_CODE_SESSION_ID"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("FUNNELWISE_HOME", str(tmp_path / "fwhome"))
     work = tmp_path / "work"

@@ -39,7 +39,7 @@ from lib import bootstrap  # noqa: E402
 bootstrap()
 from lib.http import request_json  # noqa: E402
 from lib.mcp_stdio import Server, ToolError  # noqa: E402
-from lib.workspace import Brand, load_brand  # noqa: E402
+from lib.workspace import Brand, load_brand, writable_brand_source  # noqa: E402
 
 API = "https://open.tiktokapis.com/v2"
 SCOPES = "user.info.basic,user.info.profile,user.info.stats,video.list"
@@ -219,7 +219,7 @@ def tiktok_login_start(open_in_browser: bool = False) -> dict:
         open_in_browser: Also open the link in this computer's default browser. Leave False when you will
             open it yourself in a browser you control (e.g. the user's Chrome).
     """
-    acct = Account(load_brand())
+    acct = Account(load_brand(writable_brand_source()))
     pending = _new_pending(acct)
     _listener.update(result=None, error=None)
     t = threading.Thread(target=_listen, args=(acct, pending), daemon=True)
@@ -258,7 +258,7 @@ def tiktok_login_finish(redirected_url: str) -> dict:
     Args:
         redirected_url: The full http://localhost:3455/callback/?code=… address the account owner's browser landed on.
     """
-    acct = Account(load_brand())
+    acct = Account(load_brand(writable_brand_source()))
     try:
         pending = json.loads(acct.pending_file.read_text(encoding="utf-8"))
     except FileNotFoundError:

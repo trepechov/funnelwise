@@ -28,6 +28,7 @@ from lib import snapshots  # noqa: E402
 from lib.mcp_stdio import Server, ToolError  # noqa: E402
 from lib.workspace import (BRAND_FILE, CONNECTORS, SCOPE_FIELDS, Brand, brand_source,  # noqa: E402
                            funnelwise_home, known_brands, load_brand, load_yaml, set_active_brand, slug_owner,
+                           writable_brand_source,
                            slugify, synced_location, validate_brand)
 
 VERSION = load_yaml(PLUGIN_ROOT / ".claude-plugin" / "plugin.json")["version"]  # JSON is valid YAML
@@ -101,13 +102,16 @@ def fw_brand() -> dict:
     is scoped to, competitors, sponsorship info, the credentials folder and the saved user profile
     (notes/profile.md). Call this first in every Funnelwise workflow.
 
-    `selected_by` says how the brand was found. "last-used" means this session's folder is not a brand
-    folder and the brand is simply the one used last: when `other_brands` is not empty, ask the user which
-    brand this session is for (or whether it is a new brand) before reading any data."""
+    `selected_by` says how the brand was found: "this session's folder", "chosen in this session"
+    (fw_use_brand / fw_init_brand) or "last-used". "last-used" means this session hasn't picked a brand
+    and the brand is simply the one any session used last: when `other_brands` is not empty, ask the user
+    which brand this session is for (or whether it is a new brand) and select it with fw_use_brand before
+    reading any data. Tools that save anything refuse until then."""
     d, source = brand_source()
     brand = load_brand(d) if d else load_brand()
     out = _brand_summary(brand)
-    out["selected_by"] = {"env": "FUNNELWISE_BRAND_DIR", "project": "this session's folder"}.get(source, source)
+    out["selected_by"] = {"env": "FUNNELWISE_BRAND_DIR", "project": "this session's folder",
+                          "session": "chosen in this session"}.get(source, source)
     out["other_brands"] = [b for b in known_brands() if Path(b["folder"]).resolve() != brand.dir.resolve()]
     return out
 
@@ -221,7 +225,7 @@ def fw_update_brand(patch: dict) -> dict:
     """
     if "connectors" in patch:
         raise ToolError("Use fw_set_connector / fw_remove_connector to change connectors.")
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     merged = _deep_merge(brand.data, patch)
     b = merged.get("brand") or {}
     new_slug = slugify(b.get("short") or b.get("name") or "")
@@ -249,7 +253,7 @@ def fw_set_connector(connector: str, via: str, scope_id: str = "", extra: Option
     """
     if connector not in CONNECTORS:
         raise ToolError(f"Unknown connector `{connector}`. Known: {', '.join(CONNECTORS)}")
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     block = {"via": via}
     if scope_id:
         block[SCOPE_FIELDS[connector]] = scope_id.strip()
@@ -269,7 +273,7 @@ def fw_remove_connector(connector: str) -> dict:
     Args:
         connector: One of ga4, gsc, youtube, instagram, facebook, tiktok, spotify, semrush.
     """
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     data = copy.deepcopy(brand.data)
     if not (data.get("connectors") or {}).pop(connector, None):
         raise ToolError(f"`{connector}` is not connected.")
@@ -335,7 +339,7 @@ def fw_prepare_credentials(connector: str, open_in_editor: bool = True) -> dict:
             ga4/gsc use a downloaded key: fw_import_credential.
         open_in_editor: Open each new or unfinished file in the computer's text editor.
     """
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     out = creds.prepare_templates(brand, connector)
     if open_in_editor:
         for f in out["files"]:
@@ -354,7 +358,7 @@ def fw_import_credential(kind: str, source_path: str) -> dict:
         kind: google-service-account, google-oauth-client, meta, spotify or tiktok.
         source_path: Absolute path of the downloaded .json file, e.g. ~/Downloads/acme-1234.json.
     """
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     path = creds.import_credential_file(brand, kind, source_path)
     result = {"saved_to": str(path)}
     if kind == "google-service-account":
@@ -377,7 +381,7 @@ def fw_paste_credential(kind: str, field: str) -> dict:
             spotify (client_id, client_secret), tiktok (client_key, client_secret).
         field: The field the clipboard holds, e.g. "client_secret".
     """
-    return creds.save_field_from_clipboard(load_brand(), kind, field)
+    return creds.save_field_from_clipboard(load_brand(writable_brand_source()), kind, field)
 
 
 @server.tool()
@@ -392,7 +396,7 @@ def fw_save_credential(kind: str, values: dict) -> dict:
     """
     if kind in ("google-service-account", "google-oauth-client"):
         raise ToolError("Google credentials come as a downloaded file: use fw_import_credential.")
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     return {"saved_to": str(creds.write_credential(brand, kind, values))}
 
 
@@ -464,7 +468,7 @@ def fw_import_credentials(archive_path: str, folder: str = "", overwrite: bool =
         set_active_brand(d)
     else:
         try:
-            brand = load_brand()
+            brand = load_brand(writable_brand_source())
         except ToolError:
             raise ToolError("No brand folder is active. Pass the folder to import into; the archive can set it up.")
     if archived_brand and archived_brand != brand.name:
@@ -511,7 +515,7 @@ def fw_save_snapshot(topic: str, stamp: str, period_from: str, period_to: str, m
         extra: Any other structured data the report used, kept for custom reports later.
         overwrite: Replace an existing snapshot with the same topic and stamp.
     """
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     path = snapshots.save_snapshot(brand, topic, stamp, period_from, period_to, metrics, source or {},
                                    caveats or [], extra, overwrite)
     earlier = [p for p in snapshots.list_snapshots(brand, topic) if p != path and p.name < path.name]
@@ -601,7 +605,7 @@ def fw_save_report(topic: str, stamp: str, content: str, format: str = "md", ove
     """
     if format not in ("md", "html"):
         raise ToolError("format must be md or html.")
-    brand = load_brand()
+    brand = load_brand(writable_brand_source())
     snapshots.check_topic(topic)
     snapshots.check_stamp(stamp)
     path = brand.reports_dir() / f"{topic}-{stamp}.{format}"

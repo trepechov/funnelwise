@@ -50,7 +50,7 @@ from lib.credentials import is_placeholder  # noqa: E402
 from lib.google_auth import TOKEN_URI, expired_signin, refresh_token_access  # noqa: E402
 from lib.http import HttpError, get_json, request_json  # noqa: E402
 from lib.mcp_stdio import Server, ToolError  # noqa: E402
-from lib.workspace import Brand, load_brand  # noqa: E402
+from lib.workspace import Brand, load_brand, writable_brand_source  # noqa: E402
 
 DATA_API = "https://www.googleapis.com/youtube/v3"
 ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2/reports"
@@ -326,7 +326,7 @@ def youtube_login_start(open_in_browser: bool = False) -> dict:
         open_in_browser: Also open the link in this computer's default browser. Leave False when you will
             open it yourself in a browser you control (e.g. the user's Chrome).
     """
-    acct = Account(load_brand())
+    acct = Account(load_brand(writable_brand_source()))
     pending = _new_pending(acct)
     _listener.update(result=None, error=None)
     t = threading.Thread(target=_listen, args=(acct, pending), daemon=True)
@@ -375,7 +375,7 @@ def youtube_login_finish(redirected_url: str) -> dict:
     Args:
         redirected_url: The full http://127.0.0.1:3456/?…code=… address the owner's browser landed on.
     """
-    acct = Account(load_brand())
+    acct = Account(load_brand(writable_brand_source()))
     try:
         pending = json.loads(acct.pending_file.read_text(encoding="utf-8"))
     except FileNotFoundError:

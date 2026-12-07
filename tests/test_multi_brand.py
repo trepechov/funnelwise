@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -50,7 +51,9 @@ def test_registry_lists_every_brand_and_keeps_a_pre_registry_brand(tmp_path, mon
 
 def test_outside_a_brand_folder_the_brand_is_only_last_used(tmp_path, monkeypatch):
     a, b = _two_brands(tmp_path, monkeypatch)
-    assert brand_source() == (b.resolve(), "last-used")  # cwd is an empty work folder
+    assert brand_source() == (b.resolve(), "session")  # this session (cwd: an empty work folder) picked it
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "another-session")
+    assert brand_source() == (b.resolve(), "last-used")
     out = core.fw_brand()
     assert out["selected_by"] == "last-used" and [x["name"] for x in out["other_brands"]] == ["Nova Coffee"]
     monkeypatch.chdir(a / "reports")
@@ -81,3 +84,33 @@ def test_session_start_asks_which_brand_outside_brand_folders(tmp_path, monkeypa
     ctx = _hook(a, home)
     assert ctx.startswith("Funnelwise brand: Nova Coffee") and "- ga4: 111111111 via own" in ctx
     assert "Other brands on this computer: Orbit Club" in ctx and "222222222" not in ctx
+
+
+def test_two_sessions_set_up_two_brands_at_once(tmp_path, monkeypatch):
+    """One brand set up in one session while a second brand is set up in another: neither may switch the other."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-a")
+    a = tmp_path / "A"
+    core.fw_init_brand(str(a), "Alpha", "en")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-b")  # the other session, later
+    b = tmp_path / "B"
+    core.fw_init_brand(str(b), "Beta", "en")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-a")  # back in the first one
+    assert brand_source() == (a.resolve(), "session")
+    saved = Path(core.fw_save_credential("spotify", {"client_id": "x", "client_secret": "y"})["saved_to"])
+    assert saved.parent == load_brand(a).credentials_dir()
+    assert not (load_brand(b).credentials_dir() / saved.name).exists()
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "session-b")
+    assert core.fw_brand()["brand"]["name"] == "Beta"
+
+
+def test_saving_refuses_a_brand_that_is_only_last_used(tmp_path, monkeypatch):
+    a, b = _two_brands(tmp_path, monkeypatch)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "new-session")  # hasn't picked a brand
+    for call in (lambda: core.fw_set_connector("gsc", "own", "https://example.com/"),
+                 lambda: core.fw_save_credential("spotify", {"client_id": "x", "client_secret": "y"}),
+                 lambda: core.fw_save_report("seo", "2026-12", "# r")):
+        with pytest.raises(ToolError, match="hasn't picked a brand"):
+            call()
+    core.fw_use_brand(str(a))
+    core.fw_set_connector("gsc", "own", "https://example.com/")
+    assert "gsc" in load_brand(a).connectors and "gsc" not in load_brand(b).connectors
