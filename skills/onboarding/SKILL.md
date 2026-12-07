@@ -129,7 +129,16 @@ Show the list with a rough time per platform and the order you suggest, **goal f
 website first, then the channels by audience size). The user may reorder or skip any; a skipped
 platform stays on the list for next time.
 
-**Ask once how to do the setup** (multiple choice):
+**Ask first what access the user already has** (multiple choice, once, before any console):
+a Funnelwise keys file from a colleague (→ `team-access` import) · access files from the brand's
+admin (Google service-account key, Meta token) · an existing Google Cloud project / Meta app to
+reuse (they name it) · "create new ones for me". Details: "Existing access first" in
+`reference/connector-guides/browser-setup.md`. **Never create a cloud project, service account,
+app or system user unless the user picked "create new ones" and said "yes" to a one-sentence
+summary of what and where.** If they aren't an admin of the brand's accounts, tell them what file and
+access level to ask the admin for, and move on to the next platform.
+
+**Then ask how to do the setup** (multiple choice):
 - *"Do the clicking for me in my browser"*: Claude works in the user's Chrome; the user signs in,
   picks accounts and clicks the final Allow. Offer this first when a browser tool is available
   (Claude in Chrome, or the built-in browser). Follow `reference/connector-guides/browser-setup.md`
@@ -147,6 +156,7 @@ For each platform, follow its guide in `reference/connector-guides/`:
 | Spotify | Own Spotify app (2 values) | `fw_prepare_credentials spotify` | `spotify.md` |
 
 If the Google project from GA4/Search Console exists, reuse it for YouTube (the guide says so).
+The "create" steps in each guide apply only when the user chose to create new ones.
 
 Rules while connecting:
 - **Scope ID from the step 2 link.** Work out the account ID from the link the user gave

@@ -1,7 +1,8 @@
 # Browser-assisted setup
 
 Claude does the clicking in the user's own browser while the user watches. The user signs in,
-picks accounts and approves. Use it when the user asks for it, or offer it when a browser tool is
+picks accounts and approves. Claude uses what the brand **already has**: it never creates a cloud
+project, service account, app or system user on its own (see "Existing access first"). Use it when the user asks for it, or offer it when a browser tool is
 available. Each platform's own guide (`google.md`, `youtube.md`, `meta.md`, `tiktok.md`,
 `spotify.md`) still has the full steps and the troubleshooting table. This page says which steps
 Claude does and which the user does.
@@ -20,14 +21,39 @@ Claude does and which the user does.
 
 | Claude | The user |
 |---|---|
-| Opens pages, fills in names, redirect URIs, app types and scopes, enables APIs, ticks permissions, clicks Create / Next / Save | Types passwords and 2FA codes, solves captchas |
-| Creates the Google project, service account, sign-in client, Meta app, system user, TikTok and Spotify apps | Chooses which Google, Meta or TikTok account to use when a page asks |
+| Opens pages, fills in names, redirect URIs, app types and scopes, enables APIs, ticks permissions, clicks Next / Save | Types passwords and 2FA codes, solves captchas |
+| Works in the project, service account, client or app the user named | Says which existing project, service account or app to use, or gets the access file from the brand's admin |
+| Creates a project, service account, client, app or system user **only** after the user asked for a new one and said "yes" to the one-sentence summary | Chooses which Google, Meta or TikTok account to use when a page asks |
 | Clicks Download for files that hold a key without showing it (Google service-account key) | Clicks the final **Allow / Continue / Approve** on every sign-in or consent screen |
-| Adds the Funnelwise robot email as a **Viewer / Restricted** user in GA4 and Search Console, after the user confirms the property | Accepts terms of service and developer agreements |
+| Adds the Funnelwise robot email as a **Viewer / Restricted** user in GA4 and Search Console, only when the user asks for it and confirms the property | Accepts terms of service and developer agreements |
 | Reads non-secret IDs: GA4 property ID, Search Console property name, YouTube channel ID, Page ID | Handles every screen that **shows a secret** (see below) |
 
 Never click Delete, Remove, Revoke, Transfer, billing or payment buttons, and never change
-anything outside the setup steps. Before changing who can access an account (GA4, Search
+anything outside the setup steps.
+
+## Existing access first
+
+Access to a brand is given by whoever administers its accounts. A team member gets **files** with
+the right access level from them; Funnelwise doesn't make new access by itself. Before opening
+any console for a platform, ask one multiple-choice question:
+
+1. **"A colleague sent me a Funnelwise keys file (.fwkeys)"** → `team-access` import, no browser.
+2. **"I have the access file"** (Google: a service-account key `.json` whose robot is already
+   **Viewer** in GA4 and **Restricted** in Search Console; Meta: a System User token) → import it
+   (`fw_import_credential` / `fw_paste_credential`), then run the live check. If the check fails
+   with "no access", the robot hasn't been added yet: ask the admin to add it with those roles. Don't
+   add it yourself unless the user is that admin and asks you to.
+3. **"Use our existing project / app"** → the user names it (Google Cloud project, service account,
+   Meta app, system user). Open exactly that one and work inside it. If you can't find it, ask; never
+   create a substitute.
+4. **"Create new ones for me"** → only on this answer. Say in one sentence what you'll create and in
+   which account (e.g. *"I'll create a Google Cloud project 'Funnelwise Acme' with a service account
+   `funnelwise` in the account you're signed in as, you@example.com. OK?"*) and wait for "yes".
+
+If the user is not an admin of the brand's accounts, options 1 and 2 are the way: tell them what to
+ask the admin for (the file, and the roles above), and stop for that platform until they have it.
+Never create a project, service account, OAuth client, app or system user just because none was
+found, and never grant more than read access. Before changing who can access an account (GA4, Search
 Console, Meta assets), say in one sentence what you'll add and where, and wait for "yes".
 
 ## Secrets never pass through Claude
@@ -55,18 +81,23 @@ everywhere. If a page offers several properties, Pages or channels, ask the user
 matches before going on.
 
 **Google: GA4 + Search Console** (`google.md`)
-- Claude: <https://console.cloud.google.com/projectcreate> → project "Funnelwise <Brand>" → enable
-  **Google Analytics Data API** and **Google Search Console API** (APIs & Services → Library) →
-  IAM & Admin → Service accounts → create `funnelwise` → Keys → Add key → JSON → Create (it
-  downloads; the key isn't shown) → `fw_import_credential google-service-account`.
-- Claude, after the user confirms: GA4 Admin → Property access management → add the robot email
-  as **Viewer**, "Notify" off. Search Console → Settings → Users and permissions → add it as
-  **Restricted**. Read the property ID and the exact property name, then `fw_set_connector`.
+- Options 1–2 above: import the file the user has, then the live check. No console work.
+- Option 3 (existing project): open <https://console.cloud.google.com/> with the project the user
+  named → make sure **Google Analytics Data API** and **Google Search Console API** are enabled →
+  IAM & Admin → Service accounts → the service account the user named → Keys → Add key → JSON →
+  Create (it downloads; the key isn't shown) → `fw_import_credential google-service-account`.
+- Option 4 only (user asked for new ones and said "yes"): <https://console.cloud.google.com/projectcreate>
+  → project "Funnelwise <Brand>" → the same APIs → create service account `funnelwise` → key as above.
+- Granting access (only when the user is the property's admin and asks for it, after confirming the
+  property): GA4 Admin → Property access management → add the robot email as **Viewer**, "Notify"
+  off. Search Console → Settings → Users and permissions → add it as **Restricted**. Never a higher
+  role. Read the property ID and the exact property name, then `fw_set_connector`.
 - User: signs in to Google; picks the Google account that administers the brand's property.
 - If key creation is blocked by an organization policy, stop and explain: a Workspace admin must
   allow service-account keys, or use a project outside the organization.
 
-**YouTube** (`youtube.md`), in the same Google project
+**YouTube** (`youtube.md`), in the same Google project (option 3 or 4 above; with option 2 the
+user may already have the sign-in client file: `fw_import_credential google-oauth-client`)
 - Claude: enable **YouTube Data API v3** and **YouTube Analytics API** → Google Auth Platform →
   Get started (name "Funnelwise <Brand>", user's email, audience External) → Audience → **Publish
   app** → Clients → Create client → **Desktop app**.
@@ -80,7 +111,8 @@ matches before going on.
   **Continue / Allow**. Only an Owner or Manager of the Brand Account can do this. Channel
   permissions in YouTube Studio, even Manager, don't work with the API.
 
-**Instagram + Facebook** (`meta.md`)
+**Instagram + Facebook** (`meta.md`). Option 2 = a System User token from the business admin;
+option 3 = the app and system user the user names. Below is option 4.
 - Claude: <https://developers.facebook.com/apps> → Create app (use case Other, type Business,
   linked to the brand's business portfolio) → <https://business.facebook.com/settings> → System
   users → add `funnelwise` (Employee) → Assign assets: the brand's Page and Instagram account with
@@ -90,7 +122,7 @@ matches before going on.
   `fw_paste_credential meta access_token`.
 - Claude: Page ID and Instagram username → `fw_set_connector` for both.
 
-**TikTok** (`tiktok.md`)
+**TikTok** (`tiktok.md`). Option 3 = the app the user names; below is option 4.
 - Claude: <https://developers.tiktok.com/apps> → Connect an app → add Login Kit + Display API with
   the four scopes → Login Kit → Desktop redirect URI `http://localhost:3455/callback/` → Sandbox →
   Target users: the brand's account.
@@ -100,7 +132,7 @@ matches before going on.
   `tiktok_login_status`.
 - User: logs in to TikTok **as the brand's account** and clicks **Authorize**.
 
-**Spotify** (`spotify.md`)
+**Spotify** (`spotify.md`). Option 3 = the app the user names; below is option 4.
 - Claude: <https://developer.spotify.com/dashboard> → Create app (redirect
   `http://127.0.0.1:8888/callback`, Web API) → Settings.
 - User: clicks "View client secret" and copies the Client ID and secret for

@@ -6,10 +6,21 @@ No browser sign-in, no weekly re-login. About 15 minutes, once.
 
 > Screenshots: to be added during pilot prep (plan 3.3). The steps below name every button.
 
-## What you need
+## Already have access? (most team members)
 
+If someone else administers the brand's Google accounts, don't create anything: ask them for the
+**service-account key file** (`.json`) of the brand's Funnelwise robot, with the robot already added
+as **Viewer** in GA4 and **Restricted** in Search Console, plus the GA4 property ID and the Search
+Console property name. Or ask them for a Funnelwise keys file (`.fwkeys`, `team-access` skill). Then
+do only steps 5 and 8. If the brand already has a Google Cloud project for Funnelwise, use it: skip
+step 1 and make a key for the existing service account (step 4).
+
+## Setting it up yourself (you administer the brand's Google accounts)
+
+What you need:
 - Admin access to the brand's GA4 property and owner/full access to its Search Console property.
 - A Google account that can create a Google Cloud project (any Gmail works; it's free).
+- Claude creates the project and service account only when you ask for new ones.
 
 ## Steps
 

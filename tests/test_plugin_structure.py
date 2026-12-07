@@ -141,3 +141,17 @@ def test_no_secrets_committed():
 def test_internal_notes_are_not_packaged():
     script = (ROOT / "dev" / "package.sh").read_text()
     assert "memory/" in script and "CLAUDE" in script
+
+
+def test_setup_uses_existing_access_before_creating_anything():
+    """Browser setup must not create cloud projects/service accounts/apps on its own (user feedback 2026-12-07)."""
+    guide = (ROOT / "reference/connector-guides/browser-setup.md").read_text()
+    assert "## Existing access first" in guide
+    assert "never creates a cloud" in guide
+    assert "Creates the Google project" not in guide
+    # project creation is only reachable from the explicit "create new" option
+    before, _, after = guide.partition("projectcreate")
+    assert "Option 4 only" in before.splitlines()[-1]
+    onboarding = (ROOT / "skills/onboarding/SKILL.md").read_text()
+    assert "Ask first what access the user already has" in onboarding
+    assert onboarding.index("Ask first what access") < onboarding.index("Then ask how to do the setup")
