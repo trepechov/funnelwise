@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.4 (2026-12-07)
+
+- **Setup starts with "are you the first?"** Before any console, onboarding asks once per brand
+  whether you are the first to set up Funnelwise for it, or whether someone already did.
+  - **First:** Claude creates what each platform needs (Google Cloud project and service account,
+    YouTube sign-in client, Meta app and system user, TikTok and Spotify apps). For each platform it
+    checks that the signed-in account runs the brand and waits for your "yes" to a one-sentence plan.
+    At the end it offers the keys-file export for the next person.
+  - **Someone already set it up:** nothing is created. Claude asks for their Funnelwise keys file, or
+    per platform for the right access: the Google key file; the Meta token, or admin access to the
+    brand's business portfolio so it can reuse the existing app and system user; the existing
+    YouTube, TikTok or Spotify app's values plus the sign-in.
+  - **Not sure:** ask the brand's admin, or let Claude look for an existing setup with the admin's
+    account signed in. Finding nothing usually means the wrong Google or Facebook account is signed
+    in, not that the brand has no app.
+- Every connector guide starts with a "Someone already set it up?" section.
+
 ## 0.3.3 (2026-12-07)
 
 - **Two brands at the same time.** A brand picked in a session (setting it up, or choosing it) now
