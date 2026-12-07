@@ -12,6 +12,15 @@ from lib.mcp_stdio import ToolError
 TIMEOUT = 60
 
 
+class HttpError(ToolError):
+    """An HTTP error status. `reasons` holds Google's machine-readable error reasons (e.g. quotaExceeded,
+    forbidden, SERVICE_DISABLED) and `detail` the provider's own message, so callers can name the real cause."""
+
+    def __init__(self, message: str, code: int, reasons: frozenset = frozenset(), detail: str = ""):
+        super().__init__(message)
+        self.code, self.reasons, self.detail = code, reasons, detail
+
+
 def request_json(method: str, url: str, *, headers: Optional[dict] = None, body: Optional[dict] = None,
                  form: Optional[dict] = None, service: str = "API") -> dict:
     hdrs = dict(headers or {})
@@ -32,7 +41,8 @@ def request_json(method: str, url: str, *, headers: Optional[dict] = None, body:
             detail = json.loads(raw)
         except ValueError:
             detail = raw.decode("utf-8", "replace")[:300]
-        raise ToolError(f"{service} returned HTTP {e.code}: {_short(detail)}{_hint(e.code)}")
+        raise HttpError(f"{service} returned HTTP {e.code}: {_short(detail)}{_hint(e.code)}", e.code,
+                        _reasons(detail), _short(detail))
     except urllib.error.URLError as e:
         raise ToolError(f"Could not reach {service}: {e.reason}. Check the internet connection.")
     return json.loads(raw) if raw else {}
@@ -55,6 +65,22 @@ def _short(detail: object) -> str:
             return str(err.get("message") or err.get("status") or err)[:300]
         return str(err)[:300]
     return str(detail)[:300]
+
+
+def _reasons(detail: object) -> frozenset:
+    """Google's error reasons: error.status, error.errors[].reason, error.details[].reason, or an OAuth error code."""
+    if not isinstance(detail, dict):
+        return frozenset()
+    err = detail.get("error")
+    if isinstance(err, str):
+        return frozenset([err])
+    if not isinstance(err, dict):
+        return frozenset()
+    found = {str(err["status"])} if err.get("status") else set()
+    for item in (err.get("errors") or []) + (err.get("details") or []):
+        if isinstance(item, dict) and item.get("reason"):
+            found.add(str(item["reason"]))
+    return frozenset(found)
 
 
 def _hint(code: int) -> str:

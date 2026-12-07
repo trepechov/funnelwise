@@ -15,9 +15,14 @@ troubleshooting table; this file is the cross-platform summary for reports and t
 - **OAuth apps in Testing mode** issue refresh tokens that expire after **7 days**, and only listed
   test users can sign in. Publish the app ("In production"). Google then stops sending
   `refresh_token_expires_in`; the YouTube login tools use that field to warn straight away.
-- **YouTube Brand Accounts:** only an Owner/Manager of the Brand Account gets the channel's
-  Analytics. A Studio Editor's sign-in silently returns their personal channel (0 rows in
-  Analytics). Always query by channel ID, never `mine: true`.
+- **YouTube Brand Accounts:** only an Owner/Manager of the Brand Account
+  (myaccount.google.com/brandaccounts) gets the channel's Analytics through the API. YouTube Studio
+  permissions, even Manager, don't reach the API: that sign-in is the person's own account, so
+  `mine: true` returns their personal channel and the brand channel's Analytics returns 403. The
+  Brand Account can have several Owners; only the Primary owner is unique. Always query by channel
+  ID, never `mine: true`.
+- **YouTube 403 is not always about access:** quota (`quotaExceeded`, `rateLimitExceeded`) and a
+  disabled API (`accessNotConfigured`, `SERVICE_DISABLED`) also return 403. Read the error reason.
 - YouTube public subscriber counts are rounded (3 significant figures).
 - GA4 bot traffic shows up as high-user, very-low-engagement countries. Check before quoting reach.
 

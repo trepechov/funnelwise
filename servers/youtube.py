@@ -10,7 +10,14 @@ Sign-in without a terminal (same pattern as TikTok): youtube_login_start opens
 a loopback listener and returns a Google link. Google OAuth client of type
 "Desktop app" in client_secret.json, PKCE (S256). The sign-in is saved only if
 the signed-in account can read the brand channel's Analytics, which catches the
-Brand Account gotcha (a Studio Editor's sign-in sees only their own channel).
+Brand Account gotcha: YouTube Studio permissions (even Manager) don't reach the
+API, so the person must be an Owner or Manager of the channel's Brand Account and
+pick the channel itself on Google's account chooser.
+
+A failed Analytics call is explained by Google's error reason (quota, API not
+enabled, missing scope, no access to the channel), never guessed from the status
+code alone. A saved sign-in that Funnelwise didn't make, or that carries write
+scopes (the old third-party YouTube server's token.json), is refused.
 
 Google apps left in "Testing" mode end every sign-in after 7 days. Google
 then reports `refresh_token_expires_in` with the token: the login tools say
@@ -40,18 +47,25 @@ from lib import bootstrap  # noqa: E402
 bootstrap()
 from lib.credentials import is_placeholder  # noqa: E402
 from lib.google_auth import TOKEN_URI, expired_signin, refresh_token_access  # noqa: E402
-from lib.http import get_json, request_json  # noqa: E402
+from lib.http import HttpError, get_json, request_json  # noqa: E402
 from lib.mcp_stdio import Server, ToolError  # noqa: E402
 from lib.workspace import Brand, load_brand  # noqa: E402
 
 DATA_API = "https://www.googleapis.com/youtube/v3"
 ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2/reports"
 SCOPES = "https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly"
+READ_ONLY_SCOPES = set(SCOPES.split()) | {"https://www.googleapis.com/auth/yt-analytics-monetary.readonly"}
 REDIRECT_PORT = 3456
 REDIRECT_URI = f"http://127.0.0.1:{REDIRECT_PORT}/"
 LOGIN_TIMEOUT = 600
 SHORT_MAX_SECONDS = 180  # Shorts can be up to 3 minutes since October 2024
-RELOGIN = "run youtube_login_start and sign in as an Owner or Manager of the brand's channel"
+ROLE = ("an Owner or Manager of the channel's Brand Account (myaccount.google.com/brandaccounts; YouTube Studio "
+        "permissions, even Manager, don't work with the API)")
+RELOGIN = f"run youtube_login_start, sign in as {ROLE} and pick the channel itself on Google's account chooser"
+QUOTA_REASONS = {"quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded",
+                 "RATE_LIMIT_EXCEEDED", "RESOURCE_EXHAUSTED"}
+API_OFF_REASONS = {"accessNotConfigured", "SERVICE_DISABLED"}
+SCOPE_REASONS = {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}
 TESTING_MODE = ("Google says this sign-in ends in {days} days: the Google Cloud app is in Testing mode. Fix it now: "
                 "Google Cloud console → Google Auth Platform → Audience → Publishing status → Publish app "
                 "(\"In production\"; no verification needed for the brand's own use), then sign in again. "
@@ -83,11 +97,29 @@ class Account:
             raise ToolError(f"{path} still has <paste …> placeholders: fill in the Client ID and secret and save.")
 
 
+class NoChannelAccess(ToolError):
+    """The signed-in account can't read the brand channel's Analytics (wrong account or role)."""
+
+
 def _read_token(acct: Account) -> dict:
     try:
-        return json.loads(acct.token_file.read_text(encoding="utf-8"))
+        token = json.loads(acct.token_file.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise ToolError(f"YouTube is not signed in yet: {RELOGIN}.")
+    except ValueError:
+        token = {}
+    scopes = token.get("scopes") or []
+    if isinstance(scopes, str):
+        scopes = scopes.split()
+    write_scopes = sorted(s.rsplit("/", 1)[-1] for s in set(scopes) - READ_ONLY_SCOPES)
+    if write_scopes or not scopes or not token.get("refresh_token") or "client_secret" in token:
+        why = "was not made by Funnelwise (it looks like an older YouTube connector's)"
+        if write_scopes:
+            why += f" and can also change the channel ({', '.join(write_scopes)})"
+        raise ToolError(f"The saved YouTube sign-in {why}, so Funnelwise won't use it. First remove that old access: "
+                        "myaccount.google.com → Security → Third-party connections → the old YouTube app → Remove "
+                        f"access. Then {RELOGIN}.")
+    return token
 
 
 def _access_token(acct: Account) -> str:
@@ -99,7 +131,29 @@ def _access_token(acct: Account) -> str:
 
 
 def _get(acct: Account, url: str, params: dict, token: str = "") -> dict:
-    return get_json(url, params, service="YouTube", headers={"Authorization": f"Bearer {token or _access_token(acct)}"})
+    try:
+        return get_json(url, params, service="YouTube",
+                        headers={"Authorization": f"Bearer {token or _access_token(acct)}"})
+    except HttpError as e:
+        raise _explain(e, analytics=url == ANALYTICS_API) from None
+
+
+def _explain(e: HttpError, analytics: bool) -> ToolError:
+    """Name the real cause of a failed YouTube call from Google's error reason, not from the status code alone."""
+    said = f" (Google said: {e.detail})" if e.detail else ""
+    if e.reasons & QUOTA_REASONS or e.code == 429:
+        return ToolError("YouTube's API limit is used up for now (daily quota or too many requests). The sign-in "
+                         f"is fine. Try again later; the daily quota resets at midnight Pacific time.{said}")
+    if e.reasons & API_OFF_REASONS:
+        return ToolError("The YouTube Data API or YouTube Analytics API is not enabled in the Google Cloud project of "
+                         "the sign-in client. Enable both (APIs & Services → Library), wait a few minutes and try "
+                         f"again. The sign-in is fine.{said}")
+    if e.reasons & SCOPE_REASONS:
+        return ToolError(f"The saved sign-in lacks a read-only YouTube permission: {RELOGIN}.{said}")
+    if analytics and e.code == 403:
+        return NoChannelAccess(f"The signed-in account can't read this channel's Analytics: it isn't {ROLE}. "
+                               f"{RELOGIN[0].upper() + RELOGIN[1:]}.{said}")
+    return e
 
 
 def resolve_channel(brand: Brand, channel_id: str) -> str:
@@ -184,12 +238,18 @@ def _finish_login(acct: Account, result: dict, state: str, verifier: str) -> dic
     try:
         _get(acct, ANALYTICS_API, {"ids": f"channel=={acct.channel_id}", "startDate": today, "endDate": today,
                                    "metrics": "views"}, token)
-    except ToolError:
-        own = _get(acct, f"{DATA_API}/channels", {"part": "snippet", "mine": "true"}, token).get("items") or [{}]
-        who = own[0].get("snippet", {}).get("title", "an account without a channel")
+    except NoChannelAccess:
+        try:
+            own = _get(acct, f"{DATA_API}/channels", {"part": "snippet", "mine": "true"}, token).get("items") or [{}]
+            who = own[0].get("snippet", {}).get("title", "an account without a channel")
+        except ToolError:
+            who = "an account that isn't the brand's channel"
         raise ToolError(f"Signed in as \"{who}\", which can't read the Analytics of the brand's channel "
-                        f"{acct.channel_id}. Nothing was saved. Sign in again choosing the brand's channel (Brand "
-                        "Account); the person needs to be its Owner or Manager, not only a Studio Editor.")
+                        f"{acct.channel_id}. Nothing was saved. Sign in again and pick the brand's channel itself on "
+                        f"Google's account chooser; the person must be {ROLE}.") from None
+    except ToolError as e:
+        raise ToolError(f"Nothing was saved: the check of the new sign-in failed. {e} Then start the sign-in "
+                        "again.") from None
     saved = _save_token(acct, data)
     channel = _get(acct, f"{DATA_API}/channels", {"part": "snippet,statistics", "id": acct.channel_id}, token)["items"][0]
     out = {"signed_in": True, "channel": channel["snippet"]["title"],
@@ -250,7 +310,8 @@ def _listen(acct: Account, pending: dict) -> None:
 server = Server("funnelwise-youtube", instructions=(
     "YouTube data for the brand's channel only (brand.yaml), plus public numbers of competitor channels listed "
     "there. Never pass mine=true. Analytics (watch time, retention, traffic sources, demographics) needs the "
-    "one-time sign-in by the channel's Owner or Manager (youtube_login_start)."
+    "one-time sign-in (youtube_login_start) by an Owner or Manager of the channel's Brand Account; YouTube Studio "
+    "permissions, even Manager, don't work with the API."
 ))
 
 
@@ -274,7 +335,8 @@ def youtube_login_start(open_in_browser: bool = False) -> dict:
     opened = open_in_browser and webbrowser.open(link)
     return {
         "login_link": link, "opened_in_browser": bool(opened),
-        "sign_in_as": f"an Owner or Manager of channel {acct.channel_id}; choose the brand's channel if Google asks",
+        "sign_in_as": f"{ROLE}; on Google's account chooser pick the channel {acct.channel_id} itself, not a "
+                      "personal account",
         "same_computer": "Open the link, sign in and allow. If Google warns the app isn't verified, choose "
                          "Advanced → continue (it is the brand's own app). Then call youtube_login_status.",
         "other_computer": ("Send the link to the channel owner. After allowing, their browser shows a page that fails "
@@ -292,7 +354,10 @@ def youtube_login_status() -> dict:
     if _listener["error"]:
         return {"signed_in": False, "error": _listener["error"]}
     if acct.token_file.is_file():
-        token = _read_token(acct)
+        try:
+            token = _read_token(acct)
+        except ToolError as e:
+            return {"signed_in": False, "error": str(e)}
         out = {"signed_in": True}
         if token.get("refresh_token_expires_at"):
             days = (token["refresh_token_expires_at"] - time.time()) / 86400
@@ -392,7 +457,7 @@ def youtube_get_videos(video_ids: List[str]) -> dict:
 @server.tool()
 def youtube_analytics(date_from: str, date_to: str, metrics: Optional[List[str]] = None, dimensions: str = "",
                       sort: str = "", max_results: int = 25, filters: str = "") -> dict:
-    """YouTube Analytics report for the brand's channel (needs the owner/manager sign-in).
+    """YouTube Analytics report for the brand's channel (needs the Brand Account Owner/Manager sign-in).
 
     Args:
         date_from: YYYY-MM-DD.
@@ -417,13 +482,7 @@ def youtube_analytics(date_from: str, date_to: str, metrics: Optional[List[str]]
             params[key] = value
     if dimensions:
         params["maxResults"] = max(1, min(max_results, 200))
-    try:
-        data = _get(acct, ANALYTICS_API, params)
-    except ToolError as e:
-        if "403" in str(e):
-            raise ToolError("The saved sign-in can't read this channel's Analytics: the person who signed in is not "
-                            f"an Owner or Manager of it. {RELOGIN[0].upper() + RELOGIN[1:]}.") from None
-        raise
+    data = _get(acct, ANALYTICS_API, params)
     names = [h["name"] for h in data.get("columnHeaders", [])]
     return {"channel_id": acct.channel_id, "period": {"from": date_from, "to": date_to},
             "rows": [dict(zip(names, r)) for r in data.get("rows", [])]}
@@ -441,7 +500,7 @@ def _cli(args: List[str]) -> None:
         print(_listener["result"] or _listener["error"])
     elif args == ["auth-url"]:
         pending = _new_pending(acct)
-        print(f"Send this link to an Owner/Manager of {acct.channel_id}:\n\n"
+        print(f"Send this link to {ROLE} ({acct.channel_id}):\n\n"
               f"{_authorize_url(acct, pending['verifier'], pending['state'])}\n\n"
               "Then run: youtube.py auth-finish '<the 127.0.0.1 URL they send back>'")
     elif len(args) == 2 and args[0] == "auth-finish":

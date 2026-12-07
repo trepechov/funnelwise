@@ -91,7 +91,7 @@ NEEDS = {
 NEXT_STEP = {
     "google-service-account.json": "Create a Google service-account key (guide: reference/connector-guides/google.md) and import it with fw_import_credential kind=google-service-account.",
     "client_secret.json": "Create a Google OAuth client of type Desktop app (guide: reference/connector-guides/youtube.md), then fill in the template from fw_prepare_credentials youtube, or import the downloaded file with kind=google-oauth-client.",
-    "token.json": "Sign in to Google once with youtube_login_start, as an Owner or Manager of the brand's YouTube channel.",
+    "token.json": "Sign in to Google once with youtube_login_start, as an Owner or Manager of the channel's Brand Account (YouTube Studio permissions, even Manager, don't work with the API), picking the channel itself on Google's account chooser.",
     "meta.json": "Create a Meta System User token (guide: reference/connector-guides/meta.md) and paste it into the template from fw_prepare_credentials instagram (one file for Instagram and Facebook).",
     "gsc_token.json": "Legacy Search Console sign-in; prefer the service account instead.",
     "tiktok.json": "Create a TikTok developer app (guide: reference/connector-guides/tiktok.md) and save its client key/secret with kind=tiktok.",

@@ -13,6 +13,20 @@
   AES-256-CBC + PBKDF2 (system openssl) and authenticated with HMAC-SHA256.
   `fw_import_credentials` restores it, and can set up a new brand folder from it. Passwords are
   typed in a macOS window, never in the chat. Onboarding offers the import path.
+- **YouTube errors name the real cause.** A 403 from YouTube is no longer always reported as
+  "not an Owner or Manager": quota and rate limits, a disabled API and a missing scope each get
+  their own message (from Google's error reason, kept by `lib/http.HttpError`). A failed check
+  during sign-in that isn't an access problem (e.g. a network error) is no longer called "wrong
+  account".
+- **YouTube refuses a foreign sign-in.** A YouTube sign-in file that Funnelwise didn't write, or
+  that has write scopes (the 0.1.0 third-party server's can upload and edit), is refused with steps
+  to remove the old access and sign in again. **Upgrading: sign in to YouTube once more.**
+- Wording: the sign-in needs an Owner or Manager of the channel's **Brand Account**. YouTube
+  Studio permissions, even Manager, don't work with the API. The YouTube guide explains the two
+  permission systems and how to check (myaccount.google.com/brandaccounts).
+- **Install by asking Claude.** The README opens with a prompt to paste into a Claude Code
+  session and step-by-step instructions Claude follows: check the Mac, install the Command Line
+  Tools, check Python, openssl and git, install and verify the plugin, create the brand folder.
 
 ## 0.2.0 (2026-12-07)
 

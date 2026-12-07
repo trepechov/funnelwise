@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import stat
 import time
 import urllib.parse
@@ -18,11 +19,14 @@ import youtube
 from conftest import write_creds
 from lib import google_auth
 from lib import meta_graph as graph
+from lib import http as http_lib
+from lib.http import HttpError
 from lib.mcp_stdio import ToolError
 from lib.workspace import load_brand
 from secret_guard import decide as secret_decide
 from write_guard import is_write_tool
 
+TOKEN = {"refresh_token": "r", "token_uri": "https://oauth2.googleapis.com/token", "scopes": youtube.SCOPES.split()}
 CLIENT = {"installed": {"client_id": "cid.apps.googleusercontent.com", "client_secret": "cs",
                         "token_uri": "https://oauth2.googleapis.com/token"}}
 
@@ -122,7 +126,7 @@ def test_youtube_not_set_up_messages(brand_dir):
     write_creds(brand_dir, "client_secret.json", CLIENT)
     with pytest.raises(ToolError, match="not signed in yet"):
         youtube.youtube_channel()
-    write_creds(brand_dir, "token.json", {"refresh_token": "r", "refresh_token_expires_at": time.time() - 1})
+    write_creds(brand_dir, "token.json", {**TOKEN, "refresh_token_expires_at": time.time() - 1})
     with pytest.raises(ToolError, match="Testing mode"):
         youtube.youtube_channel()
 
@@ -147,13 +151,109 @@ def test_youtube_login_refuses_account_without_analytics(brand_dir, monkeypatch)
 
     def get(acct_, url, params, token=""):
         if url == youtube.ANALYTICS_API:
-            raise ToolError("YouTube returned HTTP 403: Forbidden")
+            raise youtube._explain(_http_error(403, "forbidden"), analytics=True)
         assert params.get("mine") == "true"
         return {"items": [{"snippet": {"title": "Personal Channel"}}]}
     monkeypatch.setattr(youtube, "_get", get)
-    with pytest.raises(ToolError, match="Signed in as \"Personal Channel\".*Nothing was saved"):
+    with pytest.raises(ToolError, match="Signed in as \"Personal Channel\".*Nothing was saved.*Brand Account.*even "
+                                        "Manager"):
         youtube._finish_login(acct, {"code": "c", "state": "s"}, "s", "v")
     assert not acct.token_file.exists()
+
+
+def _http_error(code, *reasons, detail="Google's own words"):
+    return HttpError(f"YouTube returned HTTP {code}: {detail}", code, frozenset(reasons), detail)
+
+
+def test_google_error_reasons_are_kept():
+    body = {"error": {"code": 403, "message": "Quota", "status": "PERMISSION_DENIED",
+                      "errors": [{"reason": "quotaExceeded", "domain": "youtube.quota"}],
+                      "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "SERVICE_DISABLED"}]}}
+    assert http_lib._reasons(body) == {"PERMISSION_DENIED", "quotaExceeded", "SERVICE_DISABLED"}
+    assert http_lib._reasons({"error": "invalid_grant", "error_description": "x"}) == {"invalid_grant"}
+    assert http_lib._reasons("<html>") == frozenset()
+
+
+@pytest.mark.parametrize("err, analytics, expected", [
+    (_http_error(403, "quotaExceeded"), True, "API limit is used up.*sign-in is fine"),
+    (_http_error(403, "userRateLimitExceeded"), False, "API limit is used up"),
+    (_http_error(429, "RESOURCE_EXHAUSTED"), True, "API limit is used up"),
+    (_http_error(403, "accessNotConfigured"), True, "not enabled.*APIs & Services"),
+    (_http_error(403, "PERMISSION_DENIED", "SERVICE_DISABLED"), True, "not enabled"),
+    (_http_error(403, "insufficientPermissions"), True, "lacks a read-only YouTube permission"),
+    (_http_error(403, "forbidden"), True, "can't read this channel's Analytics.*Brand Account.*even Manager"),
+])
+def test_youtube_errors_name_the_real_cause(err, analytics, expected):
+    out = youtube._explain(err, analytics)
+    assert re.search(expected, str(out)) and "Google's own words" in str(out)
+    assert isinstance(out, youtube.NoChannelAccess) == ("forbidden" in err.reasons)
+    if "forbidden" not in err.reasons:
+        assert "can't read this channel" not in str(out)
+
+
+def test_youtube_data_api_403_is_not_blamed_on_ownership():
+    err = _http_error(403, "forbidden")
+    assert youtube._explain(err, analytics=False) is err
+
+
+def test_youtube_analytics_quota_is_not_an_ownership_error(brand_dir, monkeypatch):
+    write_creds(brand_dir, "client_secret.json", CLIENT)
+    write_creds(brand_dir, "token.json", TOKEN)
+    monkeypatch.setattr(youtube, "refresh_token_access", lambda *a: "at")
+
+    def quota(*a, **k):
+        raise _http_error(403, "quotaExceeded")
+    monkeypatch.setattr(youtube, "get_json", quota)
+    with pytest.raises(ToolError, match="API limit is used up") as e:
+        youtube.youtube_analytics("2026-10-01", "2026-10-07")
+    assert "Owner" not in str(e.value)
+
+
+def test_youtube_login_transient_failure_is_not_called_wrong_account(brand_dir, monkeypatch):
+    write_creds(brand_dir, "client_secret.json", CLIENT)
+    acct = youtube.Account(load_brand())
+    monkeypatch.setattr(youtube, "request_json", lambda *a, **k: _token_response())
+
+    def get(acct_, url, params, token=""):
+        assert url == youtube.ANALYTICS_API, "no account lookup for a network error"
+        raise ToolError("Could not reach YouTube: timed out. Check the internet connection.")
+    monkeypatch.setattr(youtube, "_get", get)
+    with pytest.raises(ToolError, match="Nothing was saved.*Could not reach YouTube") as e:
+        youtube._finish_login(acct, {"code": "c", "state": "s"}, "s", "v")
+    assert "Signed in as" not in str(e.value)
+    assert not acct.token_file.exists()
+
+
+LEGACY_TOKEN = {"token": "ya29", "refresh_token": "r", "token_uri": "https://oauth2.googleapis.com/token",
+                "client_id": "cid", "client_secret": "cs", "universe_domain": "googleapis.com", "account": "",
+                "scopes": ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/youtube",
+                           "https://www.googleapis.com/auth/youtube.upload",
+                           "https://www.googleapis.com/auth/yt-analytics.readonly"]}
+
+
+@pytest.mark.parametrize("token, expected", [
+    (LEGACY_TOKEN, "not made by Funnelwise.*can also change the channel \\(youtube, youtube.upload\\)"),
+    ({**TOKEN, "scopes": TOKEN["scopes"] + ["https://www.googleapis.com/auth/youtube.force-ssl"]}, "youtube.force-ssl"),
+    ({**LEGACY_TOKEN, "scopes": TOKEN["scopes"]}, "not made by Funnelwise"),  # read-only but someone else's format
+    ({"refresh_token": "r"}, "not made by Funnelwise"),  # no scopes recorded
+])
+def test_youtube_refuses_foreign_or_write_scoped_sign_in(brand_dir, monkeypatch, token, expected):
+    write_creds(brand_dir, "client_secret.json", CLIENT)
+    write_creds(brand_dir, "token.json", token)
+    monkeypatch.setattr(youtube, "refresh_token_access", lambda *a: pytest.fail("must not use the token"))
+    with pytest.raises(ToolError, match=expected) as e:
+        youtube.youtube_analytics("2026-10-01", "2026-10-07")
+    assert "Third-party connections" in str(e.value) and "youtube_login_start" in str(e.value)
+    status = youtube.youtube_login_status()
+    assert status["signed_in"] is False and "not made by Funnelwise" in status["error"]
+
+
+def test_youtube_accepts_own_read_only_sign_in(brand_dir):
+    write_creds(brand_dir, "client_secret.json", CLIENT)
+    write_creds(brand_dir, "token.json", {**TOKEN, "scopes": TOKEN["scopes"] + [
+        "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"], "signed_in_at": time.time()})
+    assert youtube._read_token(youtube.Account(load_brand()))["refresh_token"] == "r"
+    assert youtube.youtube_login_status() == {"signed_in": True}
 
 
 def test_youtube_login_warns_testing_mode(brand_dir, monkeypatch):
@@ -173,7 +273,7 @@ def test_youtube_login_warns_testing_mode(brand_dir, monkeypatch):
 
 def test_youtube_videos_and_analytics_scoped(brand_dir, monkeypatch):
     write_creds(brand_dir, "client_secret.json", CLIENT)
-    write_creds(brand_dir, "token.json", {"refresh_token": "r"})
+    write_creds(brand_dir, "token.json", TOKEN)
     monkeypatch.setattr(youtube, "refresh_token_access", lambda *a: "at")
     calls = []
 

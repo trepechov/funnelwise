@@ -1,7 +1,7 @@
 # Connect YouTube
 
-Funnelwise reads YouTube with your own Google sign-in client and one sign-in by the channel's
-owner or manager. About 20 minutes, once.
+Funnelwise reads YouTube with your own Google sign-in client and one sign-in by an Owner or
+Manager of the channel's Brand Account. About 20 minutes, once.
 
 - **Public numbers** (subscribers, views, likes, comments, the video list).
 - **YouTube Analytics** (watch time, average view duration, traffic sources, countries, age and
@@ -13,8 +13,28 @@ upload, edit, comment or delete.
 ## What you need
 
 - The Google Cloud project you made for Analytics and Search Console (`google.md`), or a new one.
-- The person who will sign in must be an **Owner or Manager** of the channel. If the channel is a
-  Brand Account, that means Owner/Manager of the Brand Account. Being a Studio Editor isn't enough.
+- The person who will sign in must be an **Owner or Manager of the channel's Brand Account**.
+
+### Studio permissions vs Brand Account permissions
+
+YouTube has two separate permission systems, and only one of them works with the API:
+
+| | YouTube Studio → Settings → **Permissions** | Google Account → **Brand accounts** |
+|---|---|---|
+| Roles | Owner (one), Manager, Editor, Viewer… | Primary owner (one), **Owner (several allowed)**, Manager, Communications manager |
+| Works in YouTube Studio | Yes | Yes |
+| Works with the API (Funnelwise) | **No**, not even Manager. A sign-in acts as the person's own account, which has no channel | **Yes**. Google's account chooser lists the channel itself, and the sign-in belongs to the channel |
+
+Only the *Primary* owner is limited to one person. The Primary owner can make anyone else an
+**Owner** or **Manager**.
+
+**Check:** open <https://myaccount.google.com/brandaccounts> signed in as the person who will
+sign in. If the channel is listed, they can do step 7. If it isn't, the Primary owner adds them
+there (the channel → **Manage permissions** → invite as Owner or Manager), or the Primary owner
+does the step-7 sign-in themselves (the link works from another computer).
+
+If the channel is not a Brand Account (it is the personal Google account's own channel), only
+that Google account can sign in.
 
 ## Steps
 
@@ -55,8 +75,11 @@ wrong account signs in, nothing is saved and Claude tells you which account it w
 |---|---|---|
 | "Google says this sign-in ends in 7 days" right after signing in | App still in **Testing** | Step 3 (Publish app), then sign in again |
 | "The Google sign-in has expired or was revoked" after about a week | Same: Testing mode | Step 3, then `youtube_login_start` again |
-| "Signed in as … which can't read the Analytics of the brand's channel" | Personal account or Studio Editor signed in | Sign in again choosing the Brand Account; the person needs Owner/Manager rights |
+| "Signed in as … which can't read the Analytics of the brand's channel" | A personal account signed in, or the person has only Studio permissions (even Manager) | See *Studio permissions vs Brand Account permissions*; sign in again picking the channel itself |
+| "The signed-in account can't read this channel's Analytics" on a report | The saved sign-in lost its Brand Account role, or was made by the wrong account | Same as above |
+| "YouTube's API limit is used up for now" | Daily quota or rate limit (not a sign-in problem) | Try again later; the quota resets at midnight Pacific time |
+| "The saved YouTube sign-in was not made by Funnelwise" | An older YouTube connector's `token.json` (it can also upload/edit) | Remove the old app at myaccount.google.com → Security → Third-party connections, then `youtube_login_start` |
 | "Access blocked: … has not completed the Google verification process" / `access_denied` | App in Testing and the person isn't a test user | Step 3 |
 | `redirect_uri_mismatch` | Client type isn't **Desktop app** | Step 4 again with Desktop app |
-| HTTP 403 "API has not been used in project" | API not enabled | Step 1, in the same project as the client |
+| "The YouTube Data API or YouTube Analytics API is not enabled" | API not enabled | Step 1, in the same project as the client |
 | "Port 3456 is busy" | Another sign-in is still waiting | Wait 10 minutes or use the other-computer route |

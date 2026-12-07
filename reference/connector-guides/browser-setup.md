@@ -78,7 +78,7 @@ matches before going on.
 - User: in Google's chooser picks the **brand's channel** (the Brand Account), not a personal
   account; on "Google hasn't verified this app" clicks Advanced → Go to Funnelwise; clicks
   **Continue / Allow**. Only an Owner or Manager of the Brand Account can do this. Channel
-  permissions in YouTube Studio alone don't work.
+  permissions in YouTube Studio, even Manager, don't work with the API.
 
 **Instagram + Facebook** (`meta.md`)
 - Claude: <https://developers.facebook.com/apps> → Create app (use case Other, type Business,
