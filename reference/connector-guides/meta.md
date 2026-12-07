@@ -15,16 +15,27 @@ expire. Nobody's password is involved, and it sees only the Page and Instagram a
 
 ## Steps
 
-1. **Create a Meta app.** <https://developers.facebook.com/apps> → **Create app**. Name it e.g.
-   "Funnelwise <Brand>". When asked for a use case choose **Other**, then app type **Business**,
-   and connect it to the brand's business portfolio. The app can stay in development mode.
-2. **Create a system user.** <https://business.facebook.com/settings> → **Users → System users →
-   Add**. Name `funnelwise`, role **Employee** → **Create system user**.
+Most brands already have a Meta app and often a system user. **Reuse them; don't create new
+ones.** Sign in to Facebook with the account that administers the brand's business portfolio.
+
+1. **Find the brand's Meta app.** <https://business.facebook.com/settings> → pick the brand's
+   business portfolio → **Accounts → Apps**. Any app listed there works (it doesn't need to be
+   called Funnelwise). Also check <https://developers.facebook.com/apps>.
+   - No portfolio or no app shows up: you are most likely signed in with a different Facebook
+     account. Switch to the account that administers the brand's portfolio (or ask its admin to
+     add you) and look again.
+   - Only if the brand really has no app: **Create app** at <https://developers.facebook.com/apps>,
+     name e.g. "Funnelwise <Brand>", use case **Other**, app type **Business**, connected to the
+     brand's business portfolio. The app can stay in development mode.
+2. **Find or create the system user.** Same settings → **Users → System users**. Use an existing
+   one if there is one. Otherwise **Add**: name `funnelwise`, role **Employee** → **Create system
+   user**.
 3. **Give it the brand's accounts, read-only.** With the system user selected → **Assign assets**:
    - **Pages** → the brand's Page → turn on only the **insights / view performance** permission
      (plus **content** if posts don't show up later) → **Assign**.
    - **Instagram accounts** → the brand's account → the same → **Assign**.
    - **Apps** → the app from step 1 → **Assign** (needed to generate the token in step 4).
+   Skip anything already assigned.
 4. **Generate the token.** Same screen → **Generate new token** → choose the app → **Token
    expiration: Never** → tick only: `instagram_basic`, `instagram_manage_insights`,
    `pages_show_list`, `pages_read_engagement`, `read_insights` → **Generate token**. Copy it (it
@@ -44,6 +55,7 @@ Funnelwise uses only the Page and Instagram account in brand.yaml, even if the t
 
 | Error | Cause | Fix |
 |---|---|---|
+| No business portfolio or app in the lists | Signed in with a Facebook account that isn't an admin of the brand's portfolio | Switch accounts or ask the admin to add you, then step 1 again. Don't create a new app |
 | "The Meta token is invalid or expired" | Token copied incompletely, deleted, or a short-lived personal token was used | Step 4 with **Never** expiry; paste it again into `meta.json` |
 | "The Meta token is missing a permission" | A permission wasn't ticked | Step 4 again with all five permissions |
 | "The Meta token has no access to the brand's Page" | Page not assigned to the system user | Step 3 (Pages) |

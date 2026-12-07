@@ -43,12 +43,34 @@ any console for a platform, ask one multiple-choice question:
    (`fw_import_credential` / `fw_paste_credential`), then run the live check. If the check fails
    with "no access", the robot hasn't been added yet: ask the admin to add it with those roles. Don't
    add it yourself unless the user is that admin and asks you to.
-3. **"Use our existing project / app"** → the user names it (Google Cloud project, service account,
-   Meta app, system user). Open exactly that one and work inside it. If you can't find it, ask; never
-   create a substitute.
-4. **"Create new ones for me"** → only on this answer. Say in one sentence what you'll create and in
+3. **"Use what the brand already has"** (Google Cloud project, service account, Meta app, system
+   user) → the user may name it; if not, **find it** (see "Find what exists" below), show the user
+   what you found and ask which one to use. Work inside exactly that one.
+4. **"Create new ones for me"** → only on this answer, and only after "Find what exists" came back
+   empty with the right account signed in. Say in one sentence what you'll create and in
    which account (e.g. *"I'll create a Google Cloud project 'Funnelwise Acme' with a service account
    `funnelwise` in the account you're signed in as, you@example.com. OK?"*) and wait for "yes".
+
+### Find what exists
+
+Before any create step, and whenever the user doesn't name the project or app:
+
+1. **Check who is signed in.** Read the account shown in the console (Google account email, Meta
+   profile name and the business portfolios it can open). Tell the user in one line and ask
+   whether that is the account that administers the brand's accounts.
+2. **Look in the lists** (read only, don't open settings you don't need):
+   - Google: the project picker in <https://console.cloud.google.com/>, then IAM & Admin → Service
+     accounts in each likely project (names like the brand, "funnelwise", "analytics").
+   - Meta: <https://business.facebook.com/settings> → the brand's business portfolio → **Accounts →
+     Apps** and **Users → System users**; also <https://developers.facebook.com/apps> (apps of the
+     signed-in person). Any app connected to the brand's portfolio works; it doesn't have to be
+     called Funnelwise.
+   - TikTok / Spotify: the developer portal's app list.
+3. **Found something** → list it (name, ID, which portfolio/project) and ask which to use.
+4. **Found nothing** → the usual cause is the **wrong account**, not a missing app. Don't create
+   anything. Say which account is signed in, ask the user to sign in with the account that owns
+   the brand's business portfolio / Cloud project (or to ask its admin to add them), and look
+   again. Only when the user confirms the brand really has none, offer option 4.
 
 If the user is not an admin of the brand's accounts, options 1 and 2 are the way: tell them what to
 ask the admin for (the file, and the roles above), and stop for that platform until they have it.
@@ -111,8 +133,12 @@ user may already have the sign-in client file: `fw_import_credential google-oaut
   **Continue / Allow**. Only an Owner or Manager of the Brand Account can do this. Channel
   permissions in YouTube Studio, even Manager, don't work with the API.
 
-**Instagram + Facebook** (`meta.md`). Option 2 = a System User token from the business admin;
-option 3 = the app and system user the user names. Below is option 4.
+**Instagram + Facebook** (`meta.md`). Option 2 = a System User token from the business admin.
+Option 3 (the usual one): "Find what exists" in the brand's business portfolio → use its existing
+app and system user → if the system user lacks the Page, Instagram account or app, assign them
+(after a "yes") → Generate new token as below. A new token for an existing system user is fine;
+a new app or system user is not.
+Below is option 4, only after "Find what exists" found no app with the right account signed in.
 - Claude: <https://developers.facebook.com/apps> → Create app (use case Other, type Business,
   linked to the brand's business portfolio) → <https://business.facebook.com/settings> → System
   users → add `funnelwise` (Employee) → Assign assets: the brand's Page and Instagram account with

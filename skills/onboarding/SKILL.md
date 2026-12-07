@@ -131,11 +131,14 @@ platform stays on the list for next time.
 
 **Ask first what access the user already has** (multiple choice, once, before any console):
 a Funnelwise keys file from a colleague (→ `team-access` import) · access files from the brand's
-admin (Google service-account key, Meta token) · an existing Google Cloud project / Meta app to
-reuse (they name it) · "create new ones for me". Details: "Existing access first" in
-`reference/connector-guides/browser-setup.md`. **Never create a cloud project, service account,
-app or system user unless the user picked "create new ones" and said "yes" to a one-sentence
-summary of what and where.** If they aren't an admin of the brand's accounts, tell them what file and
+admin (Google service-account key, Meta token) · use what the brand already has (Google Cloud
+project, Meta app; Claude finds it) · "create new ones for me". Details: "Existing access first"
+and "Find what exists" in `reference/connector-guides/browser-setup.md`. **Look for the brand's
+existing project / app before any create step. Finding none usually means the wrong Google or
+Facebook account is signed in: say which one is, and ask the user to sign in with the account
+that administers the brand, then look again. Never create a cloud project, service account,
+app or system user unless the user confirmed the brand has none, picked "create new ones" and
+said "yes" to a one-sentence summary of what and where.** If they aren't an admin of the brand's accounts, tell them what file and
 access level to ask the admin for, and move on to the next platform.
 
 **Then ask how to do the setup** (multiple choice):

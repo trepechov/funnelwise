@@ -155,3 +155,16 @@ def test_setup_uses_existing_access_before_creating_anything():
     onboarding = (ROOT / "skills/onboarding/SKILL.md").read_text()
     assert "Ask first what access the user already has" in onboarding
     assert onboarding.index("Ask first what access") < onboarding.index("Then ask how to do the setup")
+
+
+def test_setup_finds_existing_app_before_creating_one():
+    """Setup created a new Meta app although the brand had one (user feedback 2026-12-07)."""
+    guide = (ROOT / "reference/connector-guides/browser-setup.md").read_text()
+    assert "### Find what exists" in guide
+    assert "wrong account" in guide
+    meta_section = guide[guide.index("**Instagram + Facebook**"):guide.index("**TikTok**")]
+    assert meta_section.index("Find what exists") < meta_section.index("Create app")
+    meta = (ROOT / "reference/connector-guides/meta.md").read_text()
+    assert meta.index("Find the brand's Meta app") < meta.index("**Create app**")
+    onboarding = (ROOT / "skills/onboarding/SKILL.md").read_text()
+    assert "Look for the brand's" in onboarding
