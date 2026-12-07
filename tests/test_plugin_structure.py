@@ -143,28 +143,27 @@ def test_internal_notes_are_not_packaged():
     assert "memory/" in script and "CLAUDE" in script
 
 
-def test_setup_uses_existing_access_before_creating_anything():
-    """Browser setup must not create cloud projects/service accounts/apps on its own (user feedback 2026-12-07)."""
+def test_setup_asks_first_or_joining_before_any_console():
+    """Setup created Google Cloud projects and a Meta app although the brand had them (user feedback
+    2026-12-07): it must ask whether the user is the first to set it up, and create nothing otherwise."""
     guide = (ROOT / "reference/connector-guides/browser-setup.md").read_text()
-    assert "## Existing access first" in guide
-    assert "never creates a cloud" in guide
-    assert "Creates the Google project" not in guide
-    # project creation is only reachable from the explicit "create new" option
-    before, _, after = guide.partition("projectcreate")
-    assert "Option 4 only" in before.splitlines()[-1]
-    onboarding = (ROOT / "skills/onboarding/SKILL.md").read_text()
-    assert "Ask first what access the user already has" in onboarding
-    assert onboarding.index("Ask first what access") < onboarding.index("Then ask how to do the setup")
-
-
-def test_setup_finds_existing_app_before_creating_one():
-    """Setup created a new Meta app although the brand had one (user feedback 2026-12-07)."""
-    guide = (ROOT / "reference/connector-guides/browser-setup.md").read_text()
-    assert "### Find what exists" in guide
+    assert "## First setup or joining?" in guide
+    assert "### Path A" in guide and "### Path B" in guide and "### Find what exists" in guide
+    path_b = guide[guide.index("### Path B"):guide.index("### Find what exists")]
+    assert "Create nothing" in path_b and ".fwkeys" in path_b
+    for platform in ("GA4 + Search Console", "YouTube", "Instagram + Facebook", "TikTok", "Spotify"):
+        assert "| " + platform in path_b, platform
     assert "wrong account" in guide
+    # create steps are path A only
+    before, _, _ = guide.partition("projectcreate")
+    assert "Path A only" in before.splitlines()[-1]
     meta_section = guide[guide.index("**Instagram + Facebook**"):guide.index("**TikTok**")]
     assert meta_section.index("Find what exists") < meta_section.index("Create app")
+    for name in ("google", "youtube", "meta", "tiktok", "spotify"):
+        text = (ROOT / "reference/connector-guides" / (name + ".md")).read_text()
+        assert "## Someone already set it up?" in text, name
     meta = (ROOT / "reference/connector-guides/meta.md").read_text()
-    assert meta.index("Find the brand's Meta app") < meta.index("**Create app**")
+    assert meta.index("Someone already set it up?") < meta.index("**Create app**")
     onboarding = (ROOT / "skills/onboarding/SKILL.md").read_text()
-    assert "Look for the brand's" in onboarding
+    assert "Ask first: are they the first to set it up?" in onboarding
+    assert onboarding.index("Ask first: are they the first") < onboarding.index("Then ask how to do the setup")

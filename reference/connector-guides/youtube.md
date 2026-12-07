@@ -10,7 +10,15 @@ Manager of the channel's Brand Account. About 20 minutes, once.
 Funnelwise asks only for read access (`youtube.readonly`, `yt-analytics.readonly`). It can't
 upload, edit, comment or delete.
 
-## What you need
+## Someone already set it up?
+
+Don't create a new project or client. Ask the person who set it up for a Funnelwise keys file
+(`.fwkeys`, `team-access` skill: it includes the sign-in), or for the brand's Funnelwise sign-in
+client (the client `.json`, or Client ID + secret). With the client, Claude imports it and you do
+only steps 6 and 7, signing in as an Owner or Manager of the Brand Account (see below), or that
+person signs in from the link.
+
+## What you need (first setup)
 
 - The Google Cloud project you made for Analytics and Search Console (`google.md`), or a new one.
 - The person who will sign in must be an **Owner or Manager of the channel's Brand Account**.

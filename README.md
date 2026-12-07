@@ -120,7 +120,11 @@ step 7 collects them through files and the clipboard, never through the conversa
 
 ## Before you start
 
-About an hour the first time, mostly spent in the platforms' own settings. You need:
+Setup starts with one question: are you the **first** to set up Funnelwise for this brand, or has
+**someone already set it up**? If someone has, Funnelwise creates nothing: ask them for a
+Funnelwise keys file (two minutes) or for the access listed in each platform's guide.
+
+If you're the first: about an hour, mostly spent in the platforms' own settings. You need:
 
 - **A computer with Claude Desktop or Claude Code:** macOS (tested), Windows or Linux (supported,
   not yet tested on a real machine; on Linux, Claude Code only).

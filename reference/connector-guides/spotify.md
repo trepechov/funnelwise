@@ -8,7 +8,13 @@ What nobody gets through the API: **listeners, streams, followers or audience**.
 in **Spotify for Creators** (the podcast dashboard). If you want them in a report, export or read
 them from there and give them to Claude as numbers (recorded as `manual`).
 
-## Steps (about 5 minutes)
+## Someone already set it up?
+
+Don't create a new app. Ask the person who set it up for a Funnelwise keys file (`.fwkeys`,
+`team-access` skill), or for the existing app's **Client ID** and **Client secret**. With those, do
+only steps 2 and 3.
+
+## First setup (about 5 minutes)
 
 1. <https://developer.spotify.com/dashboard> → **Create app**. Any name and description. Redirect
    URI: `http://127.0.0.1:8888/callback` (required by the form, never used). Tick **Web API** →

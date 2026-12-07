@@ -129,17 +129,23 @@ Show the list with a rough time per platform and the order you suggest, **goal f
 website first, then the channels by audience size). The user may reorder or skip any; a skipped
 platform stays on the list for next time.
 
-**Ask first what access the user already has** (multiple choice, once, before any console):
-a Funnelwise keys file from a colleague (→ `team-access` import) · access files from the brand's
-admin (Google service-account key, Meta token) · use what the brand already has (Google Cloud
-project, Meta app; Claude finds it) · "create new ones for me". Details: "Existing access first"
-and "Find what exists" in `reference/connector-guides/browser-setup.md`. **Look for the brand's
-existing project / app before any create step. Finding none usually means the wrong Google or
-Facebook account is signed in: say which one is, and ask the user to sign in with the account
-that administers the brand, then look again. Never create a cloud project, service account,
-app or system user unless the user confirmed the brand has none, picked "create new ones" and
-said "yes" to a one-sentence summary of what and where.** If they aren't an admin of the brand's accounts, tell them what file and
-access level to ask the admin for, and move on to the next platform.
+**Ask first: are they the first to set it up?** One multiple-choice question, once per brand,
+before any console: *"Is someone already using Funnelwise for <Brand>, or are you the first to set
+it up?"* · **I'm the first** · **Someone already set it up** · **Not sure**. Details and the
+per-platform tables: "First setup or joining?" in `reference/connector-guides/browser-setup.md`.
+- **I'm the first** (path A): create what each platform needs (Google Cloud project and service
+  account, YouTube sign-in client, Meta app and system user, TikTok and Spotify apps). Per platform,
+  check that the signed-in account administers the brand, then say in one sentence what you'll
+  create and where, and wait for "yes". At the end, offer the `team-access` export for the next
+  person.
+- **Someone already set it up** (path B): **create nothing.** Ask for a Funnelwise keys file from
+  that person (`team-access` import). Without one, ask per platform for the right access: Google →
+  the service-account key file; Meta → the System User token, or admin access to the brand's
+  business portfolio so you can find its existing app and system user and make a token; YouTube,
+  TikTok, Spotify → the existing app's client values plus the sign-in. Can't get it now → say what
+  to ask for and move on. A platform they never connected → offer path A for that one only.
+- **Not sure** → suggest asking the brand's admin first; if they go on, look for an existing
+  Funnelwise project / app with the brand admin's account signed in, then pick A or B.
 
 **Then ask how to do the setup** (multiple choice):
 - *"Do the clicking for me in my browser"*: Claude works in the user's Chrome; the user signs in,
@@ -159,7 +165,7 @@ For each platform, follow its guide in `reference/connector-guides/`:
 | Spotify | Own Spotify app (2 values) | `fw_prepare_credentials spotify` | `spotify.md` |
 
 If the Google project from GA4/Search Console exists, reuse it for YouTube (the guide says so).
-The "create" steps in each guide apply only when the user chose to create new ones.
+The "create" steps in each guide are path A only; on path B use the access the other person gives.
 
 Rules while connecting:
 - **Scope ID from the step 2 link.** Work out the account ID from the link the user gave

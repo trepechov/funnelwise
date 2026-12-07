@@ -15,21 +15,30 @@ expire. Nobody's password is involved, and it sees only the Page and Instagram a
 
 ## Steps
 
-Most brands already have a Meta app and often a system user. **Reuse them; don't create new
-ones.** Sign in to Facebook with the account that administers the brand's business portfolio.
+## Someone already set it up?
 
-1. **Find the brand's Meta app.** <https://business.facebook.com/settings> → pick the brand's
-   business portfolio → **Accounts → Apps**. Any app listed there works (it doesn't need to be
-   called Funnelwise). Also check <https://developers.facebook.com/apps>.
-   - No portfolio or no app shows up: you are most likely signed in with a different Facebook
-     account. Switch to the account that administers the brand's portfolio (or ask its admin to
-     add you) and look again.
-   - Only if the brand really has no app: **Create app** at <https://developers.facebook.com/apps>,
-     name e.g. "Funnelwise <Brand>", use case **Other**, app type **Business**, connected to the
-     brand's business portfolio. The app can stay in development mode.
-2. **Find or create the system user.** Same settings → **Users → System users**. Use an existing
-   one if there is one. Otherwise **Add**: name `funnelwise`, role **Employee** → **Create system
-   user**.
+Don't create an app or a system user. Ask the person who set it up for one of:
+
+- a Funnelwise keys file (`.fwkeys`, `team-access` skill), or
+- the System User token (Claude saves it without it passing through the chat), or
+- **admin (full control) access to the brand's business portfolio** for your Facebook account.
+  Then: <https://business.facebook.com/settings> → the brand's portfolio → **Accounts → Apps** and
+  **Users → System users** show the existing app and system user. Use them: step 3 only for what
+  isn't assigned yet, then step 4 (a new token for the existing system user is fine).
+
+No portfolio, app or system user shows up: you're most likely signed in with another Facebook
+account, or you haven't been added yet. Switch accounts or ask for the access above; don't create
+a new app.
+
+## First setup (you're the first)
+
+Sign in to Facebook with the account that administers the brand's business portfolio.
+
+1. **Create a Meta app.** <https://developers.facebook.com/apps> → **Create app**. Name it e.g.
+   "Funnelwise <Brand>". When asked for a use case choose **Other**, then app type **Business**,
+   and connect it to the brand's business portfolio. The app can stay in development mode.
+2. **Create a system user.** <https://business.facebook.com/settings> → **Users → System users →
+   Add**. Name `funnelwise`, role **Employee** → **Create system user**.
 3. **Give it the brand's accounts, read-only.** With the system user selected → **Assign assets**:
    - **Pages** → the brand's Page → turn on only the **insights / view performance** permission
      (plus **content** if posts don't show up later) → **Assign**.
@@ -55,7 +64,7 @@ Funnelwise uses only the Page and Instagram account in brand.yaml, even if the t
 
 | Error | Cause | Fix |
 |---|---|---|
-| No business portfolio or app in the lists | Signed in with a Facebook account that isn't an admin of the brand's portfolio | Switch accounts or ask the admin to add you, then step 1 again. Don't create a new app |
+| No business portfolio or app in the lists | Signed in with a Facebook account that isn't an admin of the brand's portfolio | Switch accounts or ask the person who set it up for access ("Someone already set it up?"). Don't create a new app |
 | "The Meta token is invalid or expired" | Token copied incompletely, deleted, or a short-lived personal token was used | Step 4 with **Never** expiry; paste it again into `meta.json` |
 | "The Meta token is missing a permission" | A permission wasn't ticked | Step 4 again with all five permissions |
 | "The Meta token has no access to the brand's Page" | Page not assigned to the system user | Step 3 (Pages) |

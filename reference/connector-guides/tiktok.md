@@ -5,7 +5,13 @@ and, per video, views, likes, comments and shares. It has **no** views by day, a
 traffic data, and no access to other creators. The sign-in belongs to one TikTok account, so the
 data is automatically the brand's own.
 
-## Own app (`via: own`, works in Claude Desktop, no terminal)
+## Someone already set it up?
+
+Don't create a new app. Ask the person who set it up for a Funnelwise keys file (`.fwkeys`,
+`team-access` skill: it includes the sign-in), or for the existing app's **Client key** and
+**Client secret**. With those, do only steps 5 and 6.
+
+## First setup: own app (`via: own`, works in Claude Desktop, no terminal)
 
 About 20 minutes, once. No TikTok review is needed because the app stays in **Sandbox**.
 
