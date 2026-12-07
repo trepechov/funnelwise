@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Dict, Tuple
 
+from lib import system
 from lib.http import request_json
 from lib.mcp_stdio import ToolError
 
@@ -29,10 +30,11 @@ def _b64url(raw: bytes) -> str:
 
 
 def _openssl() -> str:
-    for candidate in (shutil.which("openssl"), "/usr/bin/openssl", "/opt/homebrew/bin/openssl"):
-        if candidate and Path(candidate).exists():
-            return candidate
-    raise ToolError("Signing the Google service-account login needs the `openssl` program, which was not found.")
+    path = system.openssl()
+    if path:
+        return path
+    raise ToolError("Signing the Google service-account login needs the `openssl` program, which was not found "
+                    "(macOS and Linux have it; on Windows it comes with Git for Windows).")
 
 
 def sign_rs256(message: bytes, private_key_pem: str) -> bytes:

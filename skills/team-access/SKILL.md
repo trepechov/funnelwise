@@ -6,7 +6,7 @@ description: Share a connected brand with a team member, or receive one. Exports
 # Team access: export and import connected accounts
 
 The archive holds every key and sign-in of one brand, encrypted with a password the user types in
-a macOS window. Neither the keys nor the password pass through the chat. Never ask for the
+a password window of their computer. Neither the keys nor the password pass through the chat. Never ask for the
 password in the chat, never read the archive or credential files yourself, and never send the
 archive anywhere: the user transfers it.
 

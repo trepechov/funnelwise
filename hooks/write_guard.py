@@ -143,7 +143,15 @@ def decide(event: dict, brand_data: Optional[dict] = None, load: bool = True) ->
     return scope_problem(platform_of(server), event.get("tool_input") or {}, brand_data)
 
 
+def _utf8_stdio() -> None:
+    # Hook JSON is UTF-8; Windows defaults to a legacy code page (same as lib.mcp_stdio.utf8_stdio).
+    for stream in (sys.stdin, sys.stdout):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace" if stream is sys.stdin else "strict")
+
+
 def main() -> None:
+    _utf8_stdio()
     try:
         event = json.load(sys.stdin)
     except ValueError:

@@ -80,8 +80,10 @@ def test_manifests():
     assert not (ROOT / "bin").exists(), "a top-level bin/ blocks installation in Cowork"
     mcp = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]
     for name, spec in mcp.items():
-        assert spec["command"] == "python3", name
-        assert (ROOT / spec["args"][0].replace("${CLAUDE_PLUGIN_ROOT}/", "")).is_file(), name
+        # Started through the sh launcher, which finds python3, python or py -3 (Windows has no python3).
+        assert spec["command"] == "sh", name
+        assert spec["args"][0] == "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh", name
+        assert (ROOT / spec["args"][1]).is_file(), name
 
 
 # First 16 hex chars of sha256(lowercased token) for the first customer's names, account IDs and the

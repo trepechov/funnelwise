@@ -5,7 +5,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py\"",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/check-deps.sh\"",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/servers/launch.sh\" hooks/session_start.py",
             "timeout": 10
           }
         ]
@@ -17,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/write_guard.py\"",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/servers/launch.sh\" hooks/write_guard.py",
             "timeout": 10
           }
         ]
@@ -27,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/secret_guard.py\"",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/secret-guard.sh\"",
             "timeout": 10
           }
         ]

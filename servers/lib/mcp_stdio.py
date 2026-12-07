@@ -174,6 +174,7 @@ class Server:
         return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
     def run(self) -> None:
+        utf8_stdio()
         for line in sys.stdin:
             line = line.strip()
             if not line:
@@ -186,6 +187,15 @@ class Server:
             reply = self.handle(msg)
             if reply is not None:
                 _write(reply)
+
+
+def utf8_stdio() -> None:
+    """MCP and hook JSON are UTF-8. Windows defaults to a legacy code page and would crash or garble the first
+    Cyrillic character, so the standard streams are switched to UTF-8 (a no-op on macOS and Linux)."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # not on test doubles
+            stream.reconfigure(encoding="utf-8", errors="replace" if stream is sys.stdin else "strict",
+                               newline="\n" if stream is sys.stdout else None)
 
 
 def _error_result(text: str) -> dict:

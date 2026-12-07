@@ -147,6 +147,10 @@ def test_hooks_json_points_at_existing_scripts():
     for event_name, entries in cfg.items():
         for entry in entries:
             for h in entry["hooks"]:
+                assert h["command"].startswith('sh "${CLAUDE_PLUGIN_ROOT}/'), h["command"]  # never a bare python3
                 script = h["command"].split('"')[1].replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT))
                 assert os.path.isfile(script), (event_name, script)
+                rest = h["command"].split('"')[2].split()
+                if rest:  # launch.sh <script relative to the plugin root>
+                    assert os.path.isfile(ROOT / rest[0]), (event_name, rest[0])
     assert cfg["PreToolUse"][0]["matcher"] == "mcp__.*"

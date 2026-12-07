@@ -7,7 +7,8 @@ Format: MAGIC | mac_salt (16) | openssl ciphertext | HMAC-SHA256 (32).
 - Integrity: encrypt-then-MAC. HMAC-SHA256 over MAGIC|mac_salt|ciphertext with a key from PBKDF2-SHA256
   (600,000 rounds, its own salt), checked before anything is decrypted. A wrong password and a damaged
   file give the same error.
-- Passwords are typed by the user in a macOS dialog (ask_password), so they never pass through the chat.
+- Passwords are typed by the user in a system window (ask_password: macOS dialog, Windows credential
+  window, zenity/kdialog on Linux), so they never pass through the chat.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -25,6 +27,7 @@ import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from lib import system
 from lib.mcp_stdio import ToolError
 
 MAGIC = b"FWKEYS1\n"
@@ -48,8 +51,12 @@ def _mac_key(password: str, salt: bytes) -> bytes:
 
 def _openssl(args: List[str], data: bytes, password: str) -> bytes:
     env = dict(os.environ, FW_BUNDLE_PASSWORD=password)
+    exe = system.openssl()
+    if not exe:
+        raise ToolError("openssl was not found on this computer; it is needed to encrypt the archive "
+                        "(on Windows it comes with Git for Windows).")
     try:
-        out = subprocess.run(["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-iter", str(ITERATIONS), "-md", "sha256",
+        out = subprocess.run([exe, "enc", "-aes-256-cbc", "-pbkdf2", "-iter", str(ITERATIONS), "-md", "sha256",
                               "-pass", "env:FW_BUNDLE_PASSWORD", *args],
                              input=data, capture_output=True, env=env, timeout=120)
     except OSError:
@@ -125,27 +132,55 @@ def write_private(path: Path, data: bytes) -> None:
     tmp.replace(path)
 
 
+_MAC_DIALOG = ('on run argv\n'
+               'display dialog (item 1 of argv) default answer "" with hidden answer with title "Funnelwise" '
+               'buttons {"Cancel", "OK"} default button "OK" giving up after 300\n'
+               'set r to result\n'
+               'if gave up of r then error number -128\n'
+               'return text returned of r\n'
+               'end run')
+
+# Windows: the standard credential window. The prompt comes in through an environment variable (no quoting
+# problems), and the answer goes out as UTF-8 (the console code page would garble non-ASCII passwords).
+_WIN_DIALOG = ("$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+               "$c=Get-Credential -UserName 'Funnelwise' -Message $env:FW_DIALOG_PROMPT;"
+               "if(-not $c){exit 1};[Console]::Out.Write($c.GetNetworkCredential().Password)")
+
+
+def _dialog_command(prompt: str) -> Optional[List[str]]:
+    """The command that shows a hidden-answer window on this computer, or None when there is none."""
+    if sys.platform == "darwin":
+        return ["osascript", "-e", _MAC_DIALOG, prompt]
+    if os.name == "nt":
+        return ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+                _WIN_DIALOG]
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return None
+    if shutil.which("zenity"):
+        return ["zenity", "--entry", "--hide-text", "--title=Funnelwise", "--text=" + prompt, "--timeout=300"]
+    if shutil.which("kdialog"):
+        return ["kdialog", "--title", "Funnelwise", "--password", prompt]
+    return None
+
+
 def _dialog(prompt: str) -> str:
-    script = ('on run argv\n'
-              'display dialog (item 1 of argv) default answer "" with hidden answer with title "Funnelwise" '
-              'buttons {"Cancel", "OK"} default button "OK" giving up after 300\n'
-              'set r to result\n'
-              'if gave up of r then error number -128\n'
-              'return text returned of r\n'
-              'end run')
+    cmd = _dialog_command(prompt)
+    if cmd is None:
+        raise ToolError("Couldn't show a password window on this computer (on Linux it needs a desktop session "
+                        "with zenity or kdialog). Nothing was done.")
     try:
-        out = subprocess.run(["osascript", "-e", script, prompt], capture_output=True, timeout=320)
+        # stdin must not be the server's own JSON-RPC pipe.
+        out = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=320,
+                             env=dict(os.environ, FW_DIALOG_PROMPT=prompt))
     except (OSError, subprocess.TimeoutExpired):
         raise ToolError("Couldn't show the password window.")
     if out.returncode != 0:
         raise ToolError("The password window was cancelled or closed. Nothing was done.")
-    return out.stdout.decode("utf-8").rstrip("\n")
+    return out.stdout.decode("utf-8", "replace").rstrip("\r\n")
 
 
 def ask_password(purpose: str, confirm: bool) -> str:
-    """Ask for the archive password in a macOS dialog, so it never appears in the chat."""
-    if sys.platform != "darwin":
-        raise ToolError("The password window works on macOS only.")
+    """Ask for the archive password in a window of the operating system, so it never appears in the chat."""
     if purpose == "export":
         pw = _dialog(f"Choose a password for the keys archive (at least {MIN_PASSWORD} characters). "
                      "Send it to your colleague separately from the file, e.g. by phone or another app.")

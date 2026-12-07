@@ -400,7 +400,7 @@ def fw_save_credential(kind: str, values: dict) -> dict:
 def fw_export_credentials(destination_folder: str = "", include_brand_settings: bool = True) -> dict:
     """Pack all of this brand's saved credentials and sign-ins into one password-encrypted archive (.fwkeys)
     for a team member, who imports it with fw_import_credentials and skips the setup. The user types the
-    password in a macOS window (twice), never in the chat. Tell them to send the password separately from
+    password in a system password window (twice), never in the chat. Tell them to send the password separately from
     the file and that anyone holding both can read the brand's data until the keys are revoked.
 
     Args:
@@ -431,7 +431,7 @@ def fw_export_credentials(destination_folder: str = "", include_brand_settings: 
 @server.tool()
 def fw_import_credentials(archive_path: str, folder: str = "", overwrite: bool = False) -> dict:
     """Import a .fwkeys archive made by fw_export_credentials: saves its credentials and sign-ins for the brand,
-    so no setup or sign-in is needed. The user types the archive password in a macOS window, never in the chat.
+    so no setup or sign-in is needed. The user types the archive password in a system password window, never in the chat.
 
     Args:
         archive_path: Absolute path of the .fwkeys file, e.g. ~/Downloads/acme-funnelwise-keys-2026-12-07.fwkeys.

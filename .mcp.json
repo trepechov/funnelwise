@@ -1,51 +1,59 @@
 {
   "mcpServers": {
     "funnelwise": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/core.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/core.py"
       ]
     },
     "ga4": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/ga4.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/ga4.py"
       ]
     },
     "search-console": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/search_console.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/search_console.py"
       ]
     },
     "spotify": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/spotify.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/spotify.py"
       ]
     },
     "tiktok": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/tiktok.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/tiktok.py"
       ]
     },
     "youtube": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/youtube.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/youtube.py"
       ]
     },
     "instagram": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/instagram.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/instagram.py"
       ]
     },
     "facebook": {
-      "command": "python3",
+      "command": "sh",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/servers/facebook.py"
+        "${CLAUDE_PLUGIN_ROOT}/servers/launch.sh",
+        "servers/facebook.py"
       ]
     }
   }

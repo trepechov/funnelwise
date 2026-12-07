@@ -70,7 +70,15 @@ def summary() -> str:
     return "\n".join(lines)
 
 
+def _utf8_stdio() -> None:
+    # Hook JSON is UTF-8; Windows defaults to a legacy code page (same as lib.mcp_stdio.utf8_stdio).
+    for stream in (sys.stdin, sys.stdout):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace" if stream is sys.stdin else "strict")
+
+
 def main() -> None:
+    _utf8_stdio()
     try:
         context = summary()
     except Exception as e:  # never break session start

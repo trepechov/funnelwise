@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Windows and Linux.** Servers and hooks start through `sh servers/launch.sh`, which finds
+  `python3`, `python` or `py -3` (Windows' python.org install has no `python3`). On Windows `sh`
+  and `openssl` come from Git for Windows. A new SessionStart check (`hooks/check-deps.sh`, needs
+  no Python) says what is missing; on Windows it also checks that the Claude app can find `sh`.
+- **UTF-8 everywhere.** Servers and hooks switch their streams to UTF-8, so Cyrillic no longer
+  crashes them under a Windows code page.
+- **Credential guard without Python** denies any tool call that mentions a credentials folder
+  instead of letting it through.
+- **Password window** for the team keys archive on Windows (credential window) and Linux
+  (zenity or kdialog), not only macOS.
+- Fixed: `youtube_login_start` / `tiktok_login_start` with `open_in_browser` failed with a NameError.
+
 ## 0.3.1 (2026-12-07)
 
 - **Several brands.** A folder without `brand.yaml` no longer silently becomes the last brand used:

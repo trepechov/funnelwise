@@ -20,7 +20,8 @@ month with July"*. Reports reuse the saved data.
 deleting and messaging tools of other connectors too. Each connector is pinned to your brand's own
 account from `brand.yaml`. Credentials stay on your computer; nothing is sent to us.
 
-> Status: **0.3.1, pilot**. Built for Claude Desktop (Code and Cowork) on macOS and for Claude Code.
+> Status: **0.3.1, pilot**. Built for Claude Desktop (Code and Cowork) and Claude Code. Tested on
+> macOS; Windows and Linux are supported but not yet tested on a real machine.
 > See `docs/spikes/` for what is verified and what isn't yet.
 
 ## Install by asking Claude
@@ -29,7 +30,7 @@ The quickest way. Open Claude Desktop → **Code** → **New session** (any fold
 and paste:
 
 > Install the Funnelwise plugin from https://github.com/trepechov/funnelwise in my Claude Code.
-> Follow the "Instructions for Claude" in its README: check my Mac, install everything it needs,
+> Follow the "Instructions for Claude" in its README: check my computer, install everything it needs,
 > verify it, and get me ready to set up a new brand project.
 
 Or in Bulgarian:
@@ -38,37 +39,48 @@ Or in Bulgarian:
 > Следвай „Instructions for Claude“ в README-то: провери компютъра ми, инсталирай всичко нужно,
 > провери, че работи, и ме подготви да настроим нов проект за бранд.
 
-Claude checks your Mac and installs what is missing. It then installs the plugin, tests every
-connector server and creates the brand's folder. Two things it can't do for you: click
-**Install** in a macOS window if one appears, and open a new session in the brand folder at the
-end. In that new session, say *"Set up my brand"*.
+Claude checks your computer and installs what is missing. It then installs the plugin, tests every
+connector server and creates the brand's folder. Two things it can't do for you: click through
+an installer window if one appears (macOS Command Line Tools, or Python on Windows), and open a
+new session in the brand folder at the end. In that new session, say *"Set up my brand"*.
 
 ### Instructions for Claude
 
 You are installing Funnelwise for the person you are talking to. They may not be a developer.
 Talk to them in their language, in plain words, one step at a time. Run the commands yourself
-with your shell tool. Ask them only for what needs their hands: a macOS dialog, a slash command,
-a choice. **Never ask for passwords, API keys or tokens in the chat.** The brand setup after
+with your shell tool. Ask them only for what needs their hands: an installer window, a slash
+command, a choice. **Never ask for passwords, API keys or tokens in the chat.** The brand setup after
 step 7 collects them through files and the clipboard, never through the conversation.
 
-1. **Check the system.** Run `uname -s`. If it isn't `Darwin`, stop and explain that Funnelwise
-   runs on macOS only for now.
-2. **Command Line Tools** (they provide `python3` and `git`). Run `xcode-select -p`. If it fails,
-   run `xcode-select --install`. Tell the person that a macOS window opened, that they should
-   click **Install**, and that it takes 5–15 minutes. When they say it's done, run
-   `xcode-select -p` again. Don't install Python from python.org or Homebrew for Funnelwise:
-   Claude Desktop starts the servers with the system `/usr/bin/python3`.
+1. **Check the system.** Run `uname -s`: `Darwin` is macOS, `Linux` is Linux, and `MINGW…` or
+   `MSYS…` is Windows (Claude Code runs its shell in Git Bash there). Windows and Linux are
+   supported but not yet tested on a real machine: say so, and tell the person to report anything
+   that doesn't work.
+2. **Install what is missing.** Funnelwise needs Python 3.9 or newer, `openssl` and `git`. It
+   starts its servers with `sh`, trying `python3`, then `python`, then `py -3`.
+   - **macOS:** the Command Line Tools provide `python3`, `git` and `openssl`. Run
+     `xcode-select -p`. If it fails, run `xcode-select --install`, tell the person that a macOS
+     window opened, that they should click **Install**, and that it takes 5–15 minutes. When they
+     say it's done, run `xcode-select -p` again. Python from python.org or Homebrew works too.
+   - **Windows:** Git for Windows is already there (Claude Code needs it) and provides `sh` and
+     `openssl`. If no Python is found in step 3, ask the person to install it from
+     python.org/downloads and to tick **"Add python.exe to PATH"** on the installer's first
+     screen (or, with their OK, run `winget install -e --id Python.Python.3.12`). Then they must
+     close Claude completely and open it again, because the app reads the PATH only when it starts.
+   - **Linux:** install `python3`, `openssl` and `git` with the distribution's package manager
+     (e.g. `sudo apt install python3 openssl git`). Ask before running `sudo`. Claude Desktop
+     doesn't exist for Linux: use Claude Code.
 3. **Check the runtime.** Every command must succeed:
    ```bash
-   /usr/bin/python3 -c 'import sys; assert sys.version_info >= (3, 9), sys.version; print("python", sys.version.split()[0])'
-   python3 -c 'import sys; assert sys.version_info >= (3, 9), sys.version; print("python on PATH", sys.version.split()[0])'
+   for PY in python3 python "py -3"; do $PY -c 'import sys; assert sys.version_info >= (3, 9)' 2>/dev/null && break; PY=; done
+   [ -n "$PY" ] && $PY -c 'import sys; print("python", sys.version.split()[0])'
    openssl version
    git --version
    ```
-   Nothing to `pip install`: the Python libraries Funnelwise uses (PyYAML, Jinja2, MarkupSafe)
-   ship inside the plugin, and the servers use only the standard library. If the second line
-   fails because an older `python3` comes first on PATH, show the person which one
-   (`which -a python3`). Ask before changing their shell profile.
+   Remember which Python worked (`$PY`) for step 5. Nothing to `pip install`: the Python libraries
+   Funnelwise uses (PyYAML, Jinja2, MarkupSafe) ship inside the plugin, and the servers use only
+   the standard library. On macOS, if an older `python3` comes first on PATH, show the person
+   which one (`which -a python3`). Ask before changing their shell profile.
 4. **Install the plugin** for the user (all projects):
    ```bash
    claude plugin marketplace add trepechov/funnelwise
@@ -83,13 +95,13 @@ step 7 collects them through files and the clipboard, never through the conversa
    (choose *user scope* if asked).
 5. **Verify the install.** Find where it was installed, then start every server once:
    ```bash
-   FW="$(/usr/bin/python3 -c 'import json,os; d=json.load(open(os.path.expanduser("~/.claude/plugins/installed_plugins.json"))); print(d["plugins"]["funnelwise@funnelwise"][0]["installPath"])')"
+   FW="$($PY -c 'import json,os; d=json.load(open(os.path.expanduser("~/.claude/plugins/installed_plugins.json"))); print(d["plugins"]["funnelwise@funnelwise"][0]["installPath"])')"
    echo "$FW"
-   cd "$HOME" && /usr/bin/python3 "$FW/dev/smoke.py"
+   cd "$HOME" && sh "$FW/servers/launch.sh" dev/smoke.py
    ```
    All 8 lines (funnelwise, ga4, search-console, spotify, tiktok, youtube, instagram, facebook)
    must start with ✓. If one doesn't, show the person the error and stop there. This step makes
-   no network calls and needs no keys.
+   no network calls and needs no keys. The servers start the same way the app starts them.
 6. **Create the brand folder.** Ask for the brand's name and whether a colleague already sent
    them a brand folder or a Funnelwise keys file. Otherwise create a new, empty folder:
    `mkdir -p "$HOME/Documents/Funnelwise – <Brand>"`. Use a separate folder for each brand, and
@@ -110,7 +122,8 @@ step 7 collects them through files and the clipboard, never through the conversa
 
 About an hour the first time, mostly spent in the platforms' own settings. You need:
 
-- **A Mac** with Claude Desktop (or Claude Code). Windows isn't supported yet.
+- **A computer with Claude Desktop or Claude Code:** macOS (tested), Windows or Linux (supported,
+  not yet tested on a real machine; on Linux, Claude Code only).
 - **Admin access to the brand's accounts:**
   - Google Analytics 4: Administrator of the property. Search Console: Owner of the property.
   - YouTube: **Owner or Manager of the channel's Brand Account** (Google Account → Brand accounts).
@@ -120,9 +133,19 @@ About an hour the first time, mostly spent in the platforms' own settings. You n
   - TikTok: the account's login. Spotify: any Spotify account, used to create a free developer app.
 - A **Google Cloud** account (free) for the Google key and the YouTube sign-in. The setup walks you through it.
 
-Software: macOS already has `openssl`. `python3` (3.9 or newer) and `git` come with Apple's
-Command Line Tools: on a brand-new Mac, the first `python3` or `git` run asks to install them;
-accept. Python libraries need no installing, because they ship inside the plugin.
+Software: **Python 3.9 or newer**, `openssl` and `git`. Python libraries need no installing,
+because they ship inside the plugin.
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Python 3.9+ | Apple's Command Line Tools (on a brand-new Mac the first `python3` run offers to install them; accept), or python.org / Homebrew | python.org/downloads: tick **"Add python.exe to PATH"** on the installer's first screen | `python3` from the package manager |
+| `sh`, `openssl`, `git` | built in / Command Line Tools | **Git for Windows** (git-scm.com, default options; Claude Code needs it anyway) | package manager |
+
+After installing Python or Git, close the Claude app completely and open it again: it reads the
+PATH only when it starts. At the start of every session Funnelwise checks that Python (and on
+Windows, `sh`) can be found and says what is missing.
+On Windows, file permissions don't lock the keys down the way they do on macOS and Linux; they
+stay in your own user folder, so don't share that Windows account.
 [Install by asking Claude](#install-by-asking-claude) checks all of this for you.
 
 ## Install by hand
@@ -242,8 +265,8 @@ Open the brand folder as the project and ask in your own words, in any language:
 Reports land in `reports/`, their numbers in `data/`, so *"what changed since last month?"* works.
 
 **Sharing with a colleague:** *"export the keys for a colleague"* packs every key and sign-in of
-the brand into one file, encrypted with a password you type in a macOS window (never in the
-chat). Send the file and the password through different channels. Whoever has both can read the
+the brand into one file, encrypted with a password you type in a password window of your computer (never in the
+chat; on Linux it needs `zenity` or `kdialog`). Send the file and the password through different channels. Whoever has both can read the
 brand's data until the keys are revoked; the export result says how to revoke each one.
 
 **Updating:** `/plugin marketplace update funnelwise`, then `/plugin update funnelwise@funnelwise`

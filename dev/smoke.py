@@ -40,7 +40,7 @@ def rpc(name: str, calls: list) -> list:
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
     for i, (tool, arguments) in enumerate(calls, start=3):
         msgs.append({"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": tool, "arguments": arguments}})
-    proc = subprocess.run([sys.executable if spec["command"] == "python3" else spec["command"], *args],
+    proc = subprocess.run([spec["command"], *args],
                           input="".join(json.dumps(m) + "\n" for m in msgs), capture_output=True, text=True,
                           timeout=120, env=os.environ.copy())
     out = [json.loads(line) for line in proc.stdout.splitlines() if line.strip().startswith("{")]
